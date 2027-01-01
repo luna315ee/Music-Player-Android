@@ -611,11 +611,51 @@
                 background:rgba(29,25,28,.96); border:1px solid rgba(255,255,255,.1);
                 box-shadow:0 8px 28px rgba(0,0,0,.42);
             }
-            .hud-cover-art { border-radius:5px; }
-            .hud-media-controls button { background:transparent; box-shadow:none; color:#fff; }
-            .hud-media-controls #play-btn { background:transparent; box-shadow:none; }
-            .hud-media-controls button svg { fill:#fff; }
-            .right-sidebar { bottom:calc(145px + env(safe-area-inset-bottom,0px)); }
+            /* Compact, thumb-friendly phone player: track + transport on one row,
+               with the seek bar beneath and secondary desktop controls hidden. */
+            .top-system-header {
+                display:flex; flex-direction:column; align-items:stretch;
+                gap:8px; padding:10px 12px;
+                bottom:calc(73px + env(safe-area-inset-bottom,0px));
+            }
+            .apple-hud-display {
+                display:grid; grid-template-columns:minmax(0,1fr) auto;
+                grid-template-areas:"track controls"; align-items:center;
+                column-gap:10px; row-gap:0; min-width:0;
+            }
+            .apple-hud-display > div:first-child,
+            .apple-hud-display > .hud-media-controls:last-child { display:none!important; }
+            .hud-track-centerpiece {
+                grid-area:track; min-width:0; margin:0; gap:9px;
+                overflow:hidden;
+            }
+            .hud-cover-art { display:block; width:38px; height:38px; flex:0 0 38px; border-radius:7px; }
+            .hud-title-line { font-size:.82rem; line-height:1.2; }
+            .hud-sub-line { font-size:.7rem; margin-top:3px; }
+            .apple-hud-display > .hud-media-controls {
+                grid-area:controls; display:flex; align-items:center;
+                gap:4px; flex:0 0 auto;
+            }
+            .hud-media-controls button,
+            .hud-media-controls .hud-btn-secondary {
+                width:34px!important; height:38px!important; min-width:34px;
+                padding:0; border-radius:10px;
+            }
+            .hud-media-controls #play-btn {
+                width:42px!important; height:42px!important; min-width:42px;
+                border-radius:50%; background:var(--apple-pink)!important;
+                box-shadow:0 3px 12px rgba(250,45,85,.28)!important;
+            }
+            .hud-media-controls #play-btn svg { width:19px; height:19px; }
+            .hud-media-controls button svg { width:16px; height:16px; fill:#fff; }
+            .hud-progress-wrapper {
+                gap:8px; padding:0 1px; font-size:.67rem;
+                width:100%; min-width:0;
+            }
+            .hud-progress-wrapper > span { min-width:31px; }
+            .hud-progress-wrapper > span:last-child { text-align:right; }
+            .hud-progress-timeline { height:4px; min-width:0; }
+            .right-sidebar { bottom:calc(155px + env(safe-area-inset-bottom,0px)); }
             body.lyrics-open .right-sidebar { z-index:118; }
             .friendly-empty-state { background:#171316; border:1px dashed rgba(255,255,255,.18); }
             .friendly-icon, .friendly-empty-icon { background:linear-gradient(135deg,#ff526f,#d91f49); }
@@ -2025,16 +2065,31 @@
         }
 
         // CONTROLS LISTENERS
-        playBtn.addEventListener('click', () => {
+        const syncPlayButton = () => {
+            isPlaying = !audio.paused;
+            const path = playSvg && playSvg.querySelector('path');
+            if (path) path.setAttribute('d', isPlaying ? pausePath : playPath);
+            if (playBtn) {
+                playBtn.setAttribute('aria-label', isPlaying ? 'Pause' : 'Play');
+                playBtn.setAttribute('title', isPlaying ? 'Pause' : 'Play');
+                playBtn.setAttribute('aria-pressed', String(isPlaying));
+            }
+        };
+
+        // Keep the icon correct no matter how playback starts or stops
+        // (track selection, media controls, end-of-track, or this button).
+        audio.addEventListener('play', syncPlayButton);
+        audio.addEventListener('pause', syncPlayButton);
+        audio.addEventListener('ended', syncPlayButton);
+        syncPlayButton();
+
+        playBtn.addEventListener('click', async () => {
             if (playlist.length === 0) return;
             if (audio.paused) {
-                audio.play();
-                isPlaying = true;
-                playSvg.querySelector('path').setAttribute('d', pausePath);
+                try { await audio.play(); }
+                catch (error) { console.error('Playback could not start:', error); syncPlayButton(); }
             } else {
                 audio.pause();
-                isPlaying = false;
-                playSvg.querySelector('path').setAttribute('d', playPath);
             }
         });
 
