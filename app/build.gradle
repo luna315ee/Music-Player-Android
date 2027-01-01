@@ -1,0 +1,19 @@
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.lunastudio.musicplayer'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.lunastudio.musicplayer'
+        minSdk 26
+        targetSdk 28
+        versionCode 1
+        versionName '1.0'
+    }
+}
+
+dependencies {
+    // Writes ID3 (MP3) and iTunes-style MP4/M4A metadata into the audio file.
+    implementation 'net.jthink:jaudiotagger:3.0.1'
+}
