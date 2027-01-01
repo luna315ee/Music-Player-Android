@@ -748,6 +748,31 @@
             .hud-media-controls { gap:2px; }
         }
     </style>
+    <style>
+        /* Keep the lyrics sheet above every dock, tab bar, and desktop panel on Android. */
+        .lyrics-fullscreen-view {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            height: 100dvh !important;
+            z-index: 20000 !important;
+            display: none;
+            pointer-events: auto !important;
+        }
+        body.lyrics-fullscreen-open .lyrics-fullscreen-view {
+            display: flex !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+        body.lyrics-fullscreen-open .top-system-header,
+        body.lyrics-fullscreen-open .mobile-tab-bar,
+        body.lyrics-fullscreen-open .mobile-toolbar {
+            visibility: hidden !important;
+            pointer-events: none !important;
+        }
+        .lyrics-fullscreen-view button { pointer-events: auto !important; }
+    </style>
 </head>
 <body>
     <!-- FLOATING CONTEXT MENU -->
@@ -1071,6 +1096,43 @@
     <video id="pip-video" muted playsinline></video>
 
     <script>
+        // Keep browser storage mirrored in Android's app-private SharedPreferences.
+        // This survives WebView recreation and normal app closes on Android.
+        (function installDurableStorageBridge() {
+            try {
+                if (!window.AndroidStorage || !window.Storage) return;
+                const proto = Storage.prototype;
+                const nativeGet = proto.getItem;
+                const nativeSet = proto.setItem;
+                const nativeRemove = proto.removeItem;
+                const nativeClear = proto.clear;
+                proto.getItem = function(key) {
+                    let value = nativeGet.call(this, key);
+                    if (value !== null) return value;
+                    try {
+                        value = window.AndroidStorage.getItem(String(key));
+                        if (value !== null && value !== undefined) {
+                            nativeSet.call(this, key, value);
+                            return value;
+                        }
+                    } catch (error) {}
+                    return null;
+                };
+                proto.setItem = function(key, value) {
+                    nativeSet.call(this, key, value);
+                    try { window.AndroidStorage.saveItem(String(key), String(value)); } catch (error) {}
+                };
+                proto.removeItem = function(key) {
+                    nativeRemove.call(this, key);
+                    try { window.AndroidStorage.removeItem(String(key)); } catch (error) {}
+                };
+                proto.clear = function() {
+                    nativeClear.call(this);
+                    try { window.AndroidStorage.clearAll(); } catch (error) {}
+                };
+            } catch (error) { console.warn('Native storage bridge unavailable:', error); }
+        })();
+
         // MOUSE TRACKING BACKGROUND
         document.addEventListener('mousemove', (e) => {
             document.documentElement.style.setProperty('--mouse-x', `${(e.clientX / window.innerWidth) * 100}%`);
@@ -1416,13 +1478,25 @@
             }
         });
 
+        function syncAndroidBackgroundPlayback() {
+            try {
+                if (!window.AndroidPlayback || typeof window.AndroidPlayback.setActive !== 'function') return;
+                const track = playlist[currentIndex];
+                window.AndroidPlayback.setActive(!audio.paused && !audio.ended,
+                    track?.title || 'Music Player', track?.artist || '');
+            } catch (error) { console.warn('Could not update background playback service:', error); }
+        }
+
         audio.addEventListener('play', () => {
             if (sideVideoSync.src) sideVideoSync.play();
+            syncAndroidBackgroundPlayback();
         });
 
         audio.addEventListener('pause', () => {
             if (sideVideoSync.src) sideVideoSync.pause();
+            syncAndroidBackgroundPlayback();
         });
+        audio.addEventListener('ended', syncAndroidBackgroundPlayback);
 
         audio.addEventListener('seeked', () => {
             if (sideVideoSync.src) sideVideoSync.currentTime = audio.currentTime;
@@ -2238,10 +2312,18 @@
             document.getElementById('tab-queue-btn')?.click();
         });
         document.getElementById('mobile-lyrics-toggle')?.addEventListener('click', (event) => {
+            event.preventDefault();
             event.stopImmediatePropagation();
-            document.body.classList.remove('mobile-menu-open');
-            document.body.classList.toggle('lyrics-fullscreen-open');
-            if (document.body.classList.contains('lyrics-fullscreen-open')) renderFullscreenLyrics(playlist[currentIndex]);
+            const opening = !document.body.classList.contains('lyrics-fullscreen-open');
+            document.body.classList.toggle('lyrics-fullscreen-open', opening);
+            document.body.classList.remove('lyrics-open', 'mobile-menu-open');
+            if (opening) {
+                renderFullscreenLyrics(playlist[currentIndex] || null);
+                requestAnimationFrame(() => {
+                    const pane = document.getElementById('lyrics-fullscreen-lines');
+                    if (pane) pane.scrollTop = 0;
+                });
+            }
         }, true);
         audio.addEventListener('timeupdate', updateFullscreenLyricPosition);
         document.addEventListener('keydown', event => {
@@ -3587,10 +3669,7 @@
                 document.body.classList.toggle('mobile-menu-open');
                 document.body.classList.remove('lyrics-open');
             });
-            if (lyricsButton) lyricsButton.addEventListener('click', function () {
-                document.body.classList.toggle('lyrics-open');
-                document.body.classList.remove('mobile-menu-open');
-            });
+
             document.addEventListener('click', function (event) {
                 if (document.body.classList.contains('mobile-menu-open') &&
                     !event.target.closest('.sidebar') && !event.target.closest('#mobile-menu-toggle')) {
