@@ -1369,6 +1369,7 @@
             isShuffle = !isShuffle;
             if(isShuffle) shuffleBtn.classList.add('active-mode');
             else shuffleBtn.classList.remove('active-mode');
+            savePlayerPreferences();
         });
 
         repeatBtn.addEventListener('click', () => {
@@ -1383,6 +1384,7 @@
                 repeatBtn.classList.add('active-mode');
                 repeatBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M13 15V9h-1l-2 1v1h1.5v4H13zm-6-8h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>';
             }
+            savePlayerPreferences();
         });
 
         lyricsToggleBtn.addEventListener('click', () => {
@@ -1397,6 +1399,7 @@
             } else {
                 tabLyricsBtn.click();
             }
+            savePlayerPreferences();
         });
 
         // DYNAMIC PIP CANVAS & MEDIA SESSION
@@ -1669,20 +1672,85 @@
             "Vaporwave Teal": { p: '#00f5d4', ph: 'rgba(0,245,212,0.15)', gs: '#5cffea', ge: '#00bbf9', pb: 'rgba(0,245,212,0.35)', pg: 'rgba(0,245,212,0.2)', wb: '#040708', db: 'rgba(7,11,12,0.08)' }
         };
 
+        const PREFERENCES_KEY = 'musicPlayerPreferencesV1';
+        function readPlayerPreferences() {
+            try { return JSON.parse(localStorage.getItem(PREFERENCES_KEY) || '{}') || {}; }
+            catch (error) { return {}; }
+        }
+        function savePlayerPreferences() {
+            try {
+                const themeSel = document.getElementById('theme-engine-selector');
+                const autoAdvance = document.getElementById('cfg-auto-advance');
+                const crossfade = document.getElementById('cfg-crossfade');
+                const volume = document.getElementById('volume-slider');
+                localStorage.setItem(PREFERENCES_KEY, JSON.stringify({
+                    theme: themeSel?.value || 'Meta Pink',
+                    autoAdvance: autoAdvance ? autoAdvance.checked : true,
+                    crossfade: crossfade ? Number(crossfade.value) : 3,
+                    volume: volume ? Number(volume.value) : audio.volume,
+                    shuffle: isShuffle,
+                    repeatMode: repeatMode,
+                    lyricsPanelOpen: document.body.classList.contains('lyrics-open')
+                }));
+            } catch (error) { console.warn('Could not save player preferences:', error); }
+        }
+        function applyPlayerTheme(themeName) {
+            currentTheme = themeLibrary[themeName] || themeLibrary['Meta Pink'];
+            const themeSel = document.getElementById('theme-engine-selector');
+            if (themeSel && themeSel.value !== (themeLibrary[themeName] ? themeName : 'Meta Pink')) {
+                themeSel.value = themeLibrary[themeName] ? themeName : 'Meta Pink';
+            }
+            const root = document.documentElement.style;
+            root.setProperty('--apple-pink', currentTheme.p);
+            root.setProperty('--apple-pink-hover', currentTheme.ph);
+            root.setProperty('--pink-gradient-start', currentTheme.gs);
+            root.setProperty('--pink-gradient-end', currentTheme.ge);
+            root.setProperty('--pink-border', currentTheme.pb);
+            root.setProperty('--pink-glow', currentTheme.pg);
+            root.setProperty('--apple-window-bg', currentTheme.wb);
+            root.setProperty('--apple-dark-bg', currentTheme.db);
+        }
+        function restorePlayerPreferences() {
+            const prefs = readPlayerPreferences();
+            const themeSel = document.getElementById('theme-engine-selector');
+            if (themeSel) {
+                themeSel.value = themeLibrary[prefs.theme] ? prefs.theme : 'Meta Pink';
+                applyPlayerTheme(themeSel.value);
+            }
+            const autoAdvance = document.getElementById('cfg-auto-advance');
+            if (autoAdvance && typeof prefs.autoAdvance === 'boolean') autoAdvance.checked = prefs.autoAdvance;
+            const crossfade = document.getElementById('cfg-crossfade');
+            if (crossfade && Number.isFinite(Number(prefs.crossfade))) crossfade.value = String(Math.max(0, Math.min(12, Number(prefs.crossfade))));
+            const volume = document.getElementById('volume-slider');
+            if (volume && Number.isFinite(Number(prefs.volume))) {
+                volume.value = String(Math.max(0, Math.min(1, Number(prefs.volume))));
+                audio.volume = Number(volume.value);
+            }
+            isShuffle = prefs.shuffle === true;
+            shuffleBtn.classList.toggle('active-mode', isShuffle);
+            const savedRepeat = Number(prefs.repeatMode);
+            repeatMode = Number.isInteger(savedRepeat) ? Math.max(0, Math.min(2, savedRepeat)) : 0;
+            if (repeatMode === 0) repeatBtn.classList.remove('active-mode');
+            else repeatBtn.classList.add('active-mode');
+            if (repeatMode === 2) repeatBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M13 15V9h-1l-2 1v1h1.5v4H13zm-6-8h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>';
+            if (prefs.lyricsPanelOpen) document.body.classList.add('lyrics-open');
+        }
+
         window.addEventListener('load', async () => {
             const themeSel = document.getElementById('theme-engine-selector');
             Object.keys(themeLibrary).forEach(t => { const opt = document.createElement('option'); opt.value = t; opt.innerText = t; themeSel.appendChild(opt); });
             themeSel.addEventListener('change', (e) => {
-                currentTheme = themeLibrary[e.target.value];
-                document.documentElement.style.setProperty('--apple-pink', currentTheme.p); 
-                document.documentElement.style.setProperty('--apple-pink-hover', currentTheme.ph);
-                document.documentElement.style.setProperty('--pink-gradient-start', currentTheme.gs); 
-                document.documentElement.style.setProperty('--pink-gradient-end', currentTheme.ge);
-                document.documentElement.style.setProperty('--pink-border', currentTheme.pb); 
-                document.documentElement.style.setProperty('--pink-glow', currentTheme.pg);
-                document.documentElement.style.setProperty('--apple-window-bg', currentTheme.wb); 
-                document.documentElement.style.setProperty('--apple-dark-bg', currentTheme.db);
+                applyPlayerTheme(e.target.value);
+                savePlayerPreferences();
             });
+            restorePlayerPreferences();
+            ['cfg-auto-advance', 'cfg-crossfade', 'volume-slider'].forEach(id => {
+                const control = document.getElementById(id);
+                if (control) control.addEventListener('change', savePlayerPreferences);
+                if (control && id === 'volume-slider') control.addEventListener('input', savePlayerPreferences);
+            });
+            window.addEventListener('pagehide', savePlayerPreferences);
+            window.addEventListener('beforeunload', savePlayerPreferences);
 
             const reconnectFolderBtn = document.getElementById('reconnect-folder-btn');
             const watchFolderDisplay = document.getElementById('watch-folder-display');
