@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - ci/android-apk-build
+      - ui/mobile-apple-music-redesign
   pull_request:
     branches:
       - main
