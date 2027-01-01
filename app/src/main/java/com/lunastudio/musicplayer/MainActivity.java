@@ -91,15 +91,15 @@ public class MainActivity extends Activity {
         private final android.content.SharedPreferences prefs =
             getSharedPreferences("music_player_web_storage", MODE_PRIVATE);
         @JavascriptInterface public void saveItem(String key, String value) {
-            if (key != null && value != null) prefs.edit().putString(key, value).apply();
+            if (key != null && value != null) prefs.edit().putString(key, value).commit();
         }
         @JavascriptInterface public String getItem(String key) {
             return key == null ? null : prefs.getString(key, null);
         }
         @JavascriptInterface public void removeItem(String key) {
-            if (key != null) prefs.edit().remove(key).apply();
+            if (key != null) prefs.edit().remove(key).commit();
         }
-        @JavascriptInterface public void clearAll() { prefs.edit().clear().apply(); }
+        @JavascriptInterface public void clearAll() { prefs.edit().clear().commit(); }
     }
 
     /** Keeps the WebView audio engine alive with a foreground media-playback service. */
@@ -147,6 +147,24 @@ public class MainActivity extends Activity {
 
     /** Native SAF folder access for Android WebView. */
     public final class NativeFolder {
+        /** Returns a fresh file listing for the previously granted Android folder, if any. */
+        @JavascriptInterface
+        public String getSavedFolderData() {
+            try {
+                android.content.SharedPreferences prefs = getSharedPreferences("music_player_web_storage", MODE_PRIVATE);
+                String saved = prefs.getString("androidSavedFolderUri", null);
+                if (saved == null || saved.isEmpty()) return "";
+                Uri treeUri = Uri.parse(saved);
+                JSONArray files = new JSONArray();
+                int[] count = new int[]{0};
+                collectAudioFiles(treeUri, DocumentsContract.getTreeDocumentId(treeUri), files, count);
+                JSONObject result = new JSONObject();
+                result.put("folderName", displayName(treeUri));
+                result.put("files", files);
+                return result.toString();
+            } catch (Exception e) { return ""; }
+        }
+
         @JavascriptInterface
         public void chooseFolder() {
             runOnUiThread(() -> {
@@ -317,6 +335,8 @@ public class MainActivity extends Activity {
                 try {
                     getContentResolver().takePersistableUriPermission(treeUri,
                         Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    getSharedPreferences("music_player_web_storage", MODE_PRIVATE).edit()
+                        .putString("androidSavedFolderUri", treeUri.toString()).commit();
                     String treeId = DocumentsContract.getTreeDocumentId(treeUri);
                     JSONArray files = new JSONArray();
                     int[] count = new int[]{0};
