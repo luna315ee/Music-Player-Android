@@ -12,6 +12,7 @@ on:
       - feature/mobile-library-scrolling
       - feature/fullscreen-embedded-lyrics
       - fix/android-lyrics-screen-fit
+      - feature/persist-settings-apple-lyrics
   pull_request:
     branches:
       - main
