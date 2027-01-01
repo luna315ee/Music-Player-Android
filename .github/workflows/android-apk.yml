@@ -6,6 +6,7 @@ on:
       - main
       - ci/android-apk-build
       - ui/mobile-apple-music-redesign
+      - feature/android-folder-picker-friendly-ui
   pull_request:
     branches:
       - main
