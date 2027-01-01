@@ -27,6 +27,8 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private static final int FILE_PICKER = 1001;
     private static final int FOLDER_PICKER = 1002;
+    private static final int LYRICS_SAVE = 1003;
+    private String pendingLyricsText;
     private final Map<String, Uri> selectedFiles = new HashMap<>();
 
     /** JavaScript bridge used by Metadata Studio to commit tags to the real file. */
@@ -81,6 +83,32 @@ public class MainActivity extends Activity {
         private void put(Tag tag, FieldKey key, String value) throws Exception {
             tag.setField(key, value == null ? "" : value);
         }
+    }
+
+    /** Native Android document picker for exporting embedded song lyrics. */
+    public final class NativeLyrics {
+        @JavascriptInterface
+        public void saveLyrics(String filename, String lyrics) {
+            runOnUiThread(() -> {
+                try {
+                    pendingLyricsText = lyrics == null ? "" : lyrics;
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("text/plain");
+                    intent.putExtra(Intent.EXTRA_TITLE, filename == null ? "lyrics.txt" : filename);
+                    intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    startActivityForResult(intent, LYRICS_SAVE);
+                } catch (Exception e) {
+                    notifyLyricsExport(false, "Android could not open the save dialog.");
+                }
+            });
+        }
+    }
+
+    private void notifyLyricsExport(boolean success, String message) {
+        if (webView == null) return;
+        webView.post(() -> webView.evaluateJavascript(
+            "window.onAndroidLyricsSaved && window.onAndroidLyricsSaved(" + success + "," + JSONObject.quote(message) + ")", null));
     }
 
     /** Native SAF folder access for Android WebView. */
@@ -210,6 +238,7 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         webView.addJavascriptInterface(new NativeTags(), "AndroidTags");
         webView.addJavascriptInterface(new NativeFolder(), "AndroidFolder");
+        webView.addJavascriptInterface(new NativeLyrics(), "AndroidLyrics");
         settings.setSupportMultipleWindows(false);
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -232,6 +261,20 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == LYRICS_SAVE) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                try (OutputStream out = getContentResolver().openOutputStream(data.getData(), "w")) {
+                    if (out == null) throw new IOException("Android couldn't write the lyrics file.");
+                    out.write((pendingLyricsText == null ? "" : pendingLyricsText).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    out.flush();
+                    notifyLyricsExport(true, "Lyrics saved.");
+                } catch (Exception e) {
+                    notifyLyricsExport(false, "Couldn't save lyrics: " + e.getMessage());
+                }
+            }
+            pendingLyricsText = null;
+            return;
+        }
         if (requestCode == FOLDER_PICKER) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
                 Uri treeUri = data.getData();
