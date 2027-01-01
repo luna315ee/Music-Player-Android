@@ -555,6 +555,72 @@
             .editor-mini-btn { min-height:40px; border-radius:12px; }
             input,select,textarea { font-size:16px!important; }
         }
+    
+        /* Apple Music-inspired phone navigation and Now Playing dock */
+        .mobile-tab-bar { display:none; }
+        @media (max-width:760px) {
+            :root { --apple-pink:#fa2d55; --apple-pink-hover:rgba(250,45,85,.13); --pink-gradient-start:#ff526f; --pink-gradient-end:#e51e48; --pink-glow:rgba(250,45,85,.2); }
+            body { background:#000; background-image:linear-gradient(180deg,#171014 0%,#080607 42%,#000 100%); }
+            .mobile-toolbar {
+                height:58px; padding:0 18px; background:rgba(8,8,10,.88);
+                border-bottom:1px solid rgba(255,255,255,.07);
+            }
+            .mobile-toolbar button {
+                border:0; background:transparent; border-radius:50%; min-width:42px; min-height:42px;
+                color:#f5f5f7; font-size:1.25rem;
+            }
+            .mobile-toolbar .mobile-brand { font-size:1.05rem; font-weight:750; letter-spacing:-.45px; }
+            .mobile-toolbar .mobile-brand span { color:#fff; }
+            .main-window-container, .sidebar-zone-open .main-window-container,
+            body.is-playing-song .main-window-container {
+                padding:calc(70px + env(safe-area-inset-top,0px)) 16px 0;
+            }
+            .content-scroll-pane { padding-top:20px; padding-bottom:calc(245px + env(safe-area-inset-bottom,0px)); }
+            .view-section h1 { font-size:2rem; font-weight:800; letter-spacing:-1px; }
+            .editorial-hero-grid { gap:10px; }
+            .editorial-banner-card {
+                min-height:132px; padding:18px; border-radius:17px;
+                background-color:#1b1518; border:1px solid rgba(255,255,255,.07);
+            }
+            .banner-overline { color:#ff637d; }
+            .section-label-row { border:0; padding-bottom:0; margin-top:8px; font-size:1.18rem; }
+            .music-row-strip { background:transparent; border:0; border-bottom:1px solid rgba(255,255,255,.08); border-radius:0; padding:10px 2px; }
+            .music-row-strip.is-playing { background:rgba(255,255,255,.055); border-radius:12px; }
+            .mobile-tab-bar {
+                display:flex; position:fixed; z-index:115; left:0; right:0; bottom:0;
+                min-height:calc(64px + env(safe-area-inset-bottom,0px));
+                padding:7px 8px calc(7px + env(safe-area-inset-bottom,0px));
+                box-sizing:border-box; align-items:center; justify-content:space-around; gap:2px;
+                background:rgba(13,13,15,.94); border-top:1px solid rgba(255,255,255,.1);
+                backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px);
+            }
+            .mobile-tab-bar button {
+                appearance:none; border:0; background:transparent; color:#9b9ba1;
+                display:flex; flex:1; min-width:0; min-height:48px; padding:4px 2px;
+                align-items:center; justify-content:center; flex-direction:column; gap:3px;
+                font-size:.65rem; font-weight:600; letter-spacing:.05px;
+            }
+            .mobile-tab-bar button .tab-icon { font-size:1.22rem; line-height:1.2; }
+            .mobile-tab-bar button.active { color:#ff526f; }
+            .top-system-header, .sidebar-zone-open .top-system-header,
+            body.is-playing-song .top-system-header,
+            .sidebar-zone-open.is-playing-song .top-system-header {
+                bottom:calc(73px + env(safe-area-inset-bottom,0px));
+                left:10px; right:10px; width:auto; max-width:none;
+                border-radius:16px; padding:9px 12px; gap:6px;
+                background:rgba(29,25,28,.96); border:1px solid rgba(255,255,255,.1);
+                box-shadow:0 8px 28px rgba(0,0,0,.42);
+            }
+            .hud-cover-art { border-radius:5px; }
+            .hud-media-controls button { background:transparent; box-shadow:none; color:#fff; }
+            .hud-media-controls #play-btn { background:transparent; box-shadow:none; }
+            .hud-media-controls button svg { fill:#fff; }
+            .right-sidebar { bottom:calc(145px + env(safe-area-inset-bottom,0px)); }
+            body.lyrics-open .right-sidebar { z-index:118; }
+            .friendly-empty-state { background:#171316; border:1px dashed rgba(255,255,255,.18); }
+            .friendly-icon, .friendly-empty-icon { background:linear-gradient(135deg,#ff526f,#d91f49); }
+        }
+
     </style>
 </head>
 <body>
@@ -3167,5 +3233,38 @@
             });
         })();
     </script>
+
+    <nav class="mobile-tab-bar" aria-label="Main navigation">
+        <button type="button" class="active" data-mobile-tab="listen"><span class="tab-icon">⌂</span><span>Listen Now</span></button>
+        <button type="button" data-mobile-tab="library"><span class="tab-icon">♫</span><span>Library</span></button>
+        <button type="button" data-mobile-tab="edit"><span class="tab-icon">✎</span><span>Edit Tags</span></button>
+        <button type="button" data-mobile-tab="search"><span class="tab-icon">⌕</span><span>Search</span></button>
+    </nav>
+    <script>
+        (function () {
+            const tabs = Array.from(document.querySelectorAll('[data-mobile-tab]'));
+            const activate = (name) => tabs.forEach(tab => tab.classList.toggle('active', tab.dataset.mobileTab === name));
+            tabs.forEach(tab => tab.addEventListener('click', () => {
+                const name = tab.dataset.mobileTab;
+                document.body.classList.remove('mobile-menu-open', 'lyrics-open');
+                if (name === 'listen') {
+                    if (typeof navigateToView === 'function') navigateToView('pane-home', document.getElementById('route-home'));
+                    document.querySelector('.content-scroll-pane')?.scrollTo({top:0,behavior:'smooth'});
+                } else if (name === 'library') {
+                    if (typeof navigateToView === 'function') navigateToView('pane-home', document.getElementById('route-home'));
+                    document.getElementById('playlist-matrix')?.scrollIntoView({behavior:'smooth',block:'start'});
+                } else if (name === 'edit') {
+                    if (typeof navigateToView === 'function') navigateToView('pane-editor', document.getElementById('route-editor'));
+                } else if (name === 'search') {
+                    document.body.classList.add('mobile-menu-open');
+                    window.setTimeout(() => document.getElementById('sidebar-search-input')?.focus(), 180);
+                }
+                activate(name);
+            }));
+            document.getElementById('route-home')?.addEventListener('click', () => activate('listen'));
+            document.getElementById('route-editor')?.addEventListener('click', () => activate('edit'));
+        })();
+    </script>
+
 </body>
 </html>
