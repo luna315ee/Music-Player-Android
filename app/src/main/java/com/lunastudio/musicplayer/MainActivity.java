@@ -85,6 +85,40 @@ public class MainActivity extends Activity {
         }
     }
 
+
+    /** Mirrors WebView localStorage into Android app-private preferences for reliable persistence. */
+    public final class NativeStorage {
+        private final android.content.SharedPreferences prefs =
+            getSharedPreferences("music_player_web_storage", MODE_PRIVATE);
+        @JavascriptInterface public void saveItem(String key, String value) {
+            if (key != null && value != null) prefs.edit().putString(key, value).apply();
+        }
+        @JavascriptInterface public String getItem(String key) {
+            return key == null ? null : prefs.getString(key, null);
+        }
+        @JavascriptInterface public void removeItem(String key) {
+            if (key != null) prefs.edit().remove(key).apply();
+        }
+        @JavascriptInterface public void clearAll() { prefs.edit().clear().apply(); }
+    }
+
+    /** Keeps the WebView audio engine alive with a foreground media-playback service. */
+    public final class NativePlayback {
+        @JavascriptInterface public void setActive(boolean active, String title, String artist) {
+            runOnUiThread(() -> {
+                if (active) {
+                    Intent intent = new Intent(MainActivity.this, PlaybackKeepAliveService.class);
+                    intent.putExtra("title", title == null ? "Music Player" : title);
+                    intent.putExtra("artist", artist == null ? "" : artist);
+                    if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
+                    else startService(intent);
+                } else {
+                    stopService(new Intent(MainActivity.this, PlaybackKeepAliveService.class));
+                }
+            });
+        }
+    }
+
     /** Native Android document picker for exporting embedded song lyrics. */
     public final class NativeLyrics {
         @JavascriptInterface
@@ -239,6 +273,8 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new NativeTags(), "AndroidTags");
         webView.addJavascriptInterface(new NativeFolder(), "AndroidFolder");
         webView.addJavascriptInterface(new NativeLyrics(), "AndroidLyrics");
+        webView.addJavascriptInterface(new NativeStorage(), "AndroidStorage");
+        webView.addJavascriptInterface(new NativePlayback(), "AndroidPlayback");
         settings.setSupportMultipleWindows(false);
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
