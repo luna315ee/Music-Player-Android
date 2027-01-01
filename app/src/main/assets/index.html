@@ -772,6 +772,76 @@
             pointer-events: none !important;
         }
         .lyrics-fullscreen-view button { pointer-events: auto !important; }
+
+        /* Compact, viewport-aware lyrics layout for smaller Android phones. */
+        .lyrics-fullscreen-view {
+            padding-top: max(6px, env(safe-area-inset-top, 0px)) !important;
+            padding-right: max(14px, env(safe-area-inset-right, 0px)) !important;
+            padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)) !important;
+            padding-left: max(14px, env(safe-area-inset-left, 0px)) !important;
+            box-sizing: border-box !important;
+            gap: 0 !important;
+        }
+        .lyrics-fullscreen-top {
+            min-height: 40px !important;
+            height: 40px;
+            flex: 0 0 40px !important;
+        }
+        .lyrics-fullscreen-top button {
+            width: 38px !important;
+            height: 38px !important;
+            flex-basis: 38px !important;
+            min-height: 38px !important;
+            font-size: 1.05rem !important;
+        }
+        .lyrics-fullscreen-heading {
+            margin: clamp(5px, 1.4vh, 12px) 0 4px !important;
+            padding: 0 4px !important;
+        }
+        .lyrics-fullscreen-heading strong {
+            font-size: clamp(.92rem, 4vw, 1.12rem) !important;
+            line-height: 1.22 !important;
+        }
+        .lyrics-fullscreen-heading span {
+            margin-top: 2px !important;
+            font-size: clamp(.72rem, 3.2vw, .84rem) !important;
+            line-height: 1.25 !important;
+        }
+        .lyrics-download-btn {
+            min-height: 32px !important;
+            height: 32px;
+            margin: 6px auto 0 !important;
+            padding: 0 14px !important;
+            font-size: .76rem !important;
+        }
+        .lyrics-fullscreen-scroll {
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+            padding: clamp(8px, 2vh, 18px) 4px 22px !important;
+            scroll-padding-top: 16px;
+            scroll-padding-bottom: 22px;
+        }
+        .lyrics-fullscreen-line {
+            font-size: clamp(.98rem, 4.5vw, 1.32rem) !important;
+            line-height: 1.28 !important;
+            padding: clamp(6px, 1.4vh, 10px) 3px !important;
+            font-weight: 700 !important;
+        }
+        .lyrics-fullscreen-empty {
+            padding: 12px 6px !important;
+            font-size: .88rem;
+            line-height: 1.45 !important;
+        }
+        @media (max-height: 700px) {
+            .lyrics-fullscreen-heading { margin-top: 3px !important; margin-bottom: 2px !important; }
+            .lyrics-fullscreen-scroll { padding-top: 4px !important; }
+            .lyrics-fullscreen-line { padding-top: 5px !important; padding-bottom: 5px !important; }
+            .lyrics-download-btn { margin-top: 3px !important; }
+        }
+        @media (max-width: 380px) {
+            .lyrics-fullscreen-view { padding-left: 10px !important; padding-right: 10px !important; }
+            .lyrics-fullscreen-line { font-size: clamp(.92rem, 4.3vw, 1.18rem) !important; }
+        }
     </style>
 </head>
 <body>
