@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Music Player Engine & Meta Studio Pro</title>
     
 
@@ -461,7 +461,80 @@
             .right-sidebar { height: 38dvh; bottom: 104px; }
         }
 
-    </style>
+
+        /* Android phone polish: compact player, safe-area spacing and touch-sized controls */
+        @media (max-width: 760px) {
+            html { overscroll-behavior-y: none; }
+            .main-window-container { overflow: hidden; }
+            .content-scroll-pane { scrollbar-width: none; }
+            .content-scroll-pane::-webkit-scrollbar { display: none; }
+            .apple-hud-display {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto;
+                grid-template-rows: auto auto;
+                align-items: center;
+                column-gap: 10px;
+                row-gap: 8px;
+            }
+            .apple-hud-display > div:first-child { display: none !important; }
+            .hud-track-centerpiece {
+                grid-column: 1;
+                grid-row: 1;
+                min-width: 0;
+                margin: 0;
+            }
+            .hud-media-controls {
+                grid-column: 2;
+                grid-row: 1;
+                justify-content: flex-end;
+            }
+            .hud-progress-wrapper {
+                grid-column: 1 / -1;
+                grid-row: 2;
+                padding: 0 2px;
+            }
+            .hud-media-controls button { min-width: 40px; min-height: 40px; }
+            .hud-media-controls #play-btn { min-width: 46px; min-height: 46px; }
+            .hud-btn-secondary { min-width: 40px !important; min-height: 40px !important; }
+            .music-row-strip, .queue-item, .sidebar-item, .sidebar-action-btn,
+            .editor-mini-btn, .tab-btn, .context-menu-item {
+                min-height: 44px;
+            }
+            .picard-workspace-view, .settings-body-wrapper { min-width: 0; }
+            .picard-window-panel, .picard-table-container, .settings-content,
+            .settings-panel, .editor-panel, .metadata-editor-panel {
+                max-width: 100%;
+                min-width: 0;
+            }
+            .picard-table-container { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            .picard-native-table { min-width: 520px; }
+            .content-scroll-pane input, .content-scroll-pane select,
+            .content-scroll-pane textarea, .right-sidebar input,
+            .right-sidebar select, .right-sidebar textarea {
+                width: 100%;
+                max-width: 100%;
+                box-sizing: border-box;
+                min-height: 44px;
+                font-size: 16px;
+            }
+            .content-scroll-pane button, .right-sidebar button {
+                min-height: 42px;
+            }
+            .editor-action-row { flex-wrap: wrap; gap: 8px; }
+            .editor-action-row > * { max-width: 100%; }
+            .custom-context-menu { z-index: 200; }
+        }
+        @media (max-width: 390px) {
+            .hud-track-centerpiece { gap: 7px; }
+            .hud-cover-art { width: 38px; height: 38px; flex-basis: 38px; }
+            .hud-title-line { max-width: 34vw; }
+            .hud-sub-line { max-width: 34vw; }
+            .hud-media-controls { gap: 1px; }
+            .hud-media-controls button { width: 36px; min-width: 36px; height: 38px; }
+            .hud-media-controls #play-btn { width: 42px; min-width: 42px; height: 42px; }
+            .hud-btn-secondary { width: 28px !important; min-width: 28px !important; }
+        }
+\n    </style>
 </head>
 <body>
     <!-- FLOATING CONTEXT MENU -->
