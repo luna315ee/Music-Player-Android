@@ -14,6 +14,7 @@ on:
       - fix/android-lyrics-screen-fit
       - feature/persist-settings-apple-lyrics
       - feature/mobile-dock-lyrics-data-portrait
+      - fix/android-persistence-lyrics-background-audio
   pull_request:
     branches:
       - main

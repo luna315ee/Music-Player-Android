@@ -543,41 +543,44 @@
             .hud-btn-secondary { width: 28px !important; min-width: 28px !important; }
         }
 \n    
-        /* Full-screen lyrics: fit phone screens, respect Android safe areas, and keep scrolling inside the lyrics pane */
+        /* Full-screen lyrics: size to Android's actual visible WebView viewport. */
         .lyrics-fullscreen-view {
-            display:none; position:fixed; inset:0; width:100%; height:100%; height:100dvh;
+            display:none; position:fixed; left:0; right:0; top:var(--lyrics-viewport-top,0px);
+            width:100%; height:var(--lyrics-viewport-height,100dvh); max-height:var(--lyrics-viewport-height,100dvh);
             z-index:300; box-sizing:border-box;
-            padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+            padding:calc(8px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
             background:radial-gradient(ellipse at 50% 0%,rgba(255,77,166,.20),transparent 48%),#090609;
-            color:#fff; flex-direction:column; overflow:hidden; min-height:0;
+            color:#fff; flex-direction:column; overflow:hidden; min-height:0; min-width:0;
         }
         body.lyrics-fullscreen-open .lyrics-fullscreen-view { display:flex; }
         body.lyrics-fullscreen-open { overflow:hidden; }
-        .lyrics-fullscreen-top { display:flex; flex:0 0 auto; align-items:center; justify-content:space-between; gap:10px; min-height:44px; }
-        .lyrics-fullscreen-top button { flex:0 0 44px; width:44px; height:44px; border:1px solid rgba(255,255,255,.12); border-radius:50%; background:rgba(255,255,255,.08); color:#fff; font-size:1.2rem; }
-        .lyrics-fullscreen-heading { flex:0 0 auto; width:100%; min-width:0; box-sizing:border-box; text-align:center; margin:clamp(12px,3vh,24px) 0 8px; padding:0 8px; }
-        .lyrics-fullscreen-heading strong { display:block; max-width:100%; overflow-wrap:anywhere; font-size:clamp(1rem,4.5vw,1.2rem); line-height:1.3; }
-        .lyrics-fullscreen-heading span { display:block; max-width:100%; overflow-wrap:anywhere; color:var(--text-muted); margin-top:5px; font-size:clamp(.78rem,3.5vw,.9rem); }
+        .lyrics-fullscreen-top { display:flex; flex:0 0 auto; align-items:center; justify-content:space-between; gap:8px; min-height:38px; }
+        .lyrics-fullscreen-top button { flex:0 0 40px; width:40px; height:40px; border:1px solid rgba(255,255,255,.12); border-radius:50%; background:rgba(255,255,255,.08); color:#fff; font-size:1.15rem; }
+        .lyrics-fullscreen-heading { flex:0 0 auto; width:100%; min-width:0; box-sizing:border-box; text-align:center; margin:clamp(5px,1.6vh,14px) 0 4px; padding:0 6px; }
+        .lyrics-fullscreen-heading strong { display:block; max-width:100%; overflow-wrap:anywhere; font-size:clamp(.9rem,4vw,1.15rem); line-height:1.22; }
+        .lyrics-fullscreen-heading span { display:block; max-width:100%; overflow-wrap:anywhere; color:var(--text-muted); margin-top:3px; font-size:clamp(.72rem,3.2vw,.86rem); line-height:1.2; }
         .lyrics-fullscreen-scroll {
-            flex:1 1 0; min-height:0; min-width:0; width:100%; box-sizing:border-box;
+            flex:1 1 0; min-height:0; min-width:0; width:100%; max-height:100%; box-sizing:border-box;
             overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y;
             -webkit-overflow-scrolling:touch; scrollbar-width:none; text-align:center;
-            padding:clamp(18px,5vh,42px) 8px 45vh; scroll-behavior:smooth;
+            padding:clamp(10px,2.5vh,24px) 6px max(24px,18vh); scroll-behavior:smooth;
         }
         .lyrics-fullscreen-scroll::-webkit-scrollbar { display:none; }
         .lyrics-fullscreen-line {
             max-width:100%; box-sizing:border-box; overflow-wrap:anywhere; white-space:normal;
-            color:rgba(255,255,255,.38); font-size:clamp(1.05rem,4.7vw,1.5rem);
-            line-height:1.4; font-weight:750; padding:clamp(9px,2.2vh,15px) 4px;
+            color:rgba(255,255,255,.38); font-size:clamp(.98rem,4.4vw,1.35rem);
+            line-height:1.32; font-weight:750; padding:clamp(6px,1.4vh,11px) 3px;
             transition:color .2s,text-shadow .2s;
         }
         .lyrics-fullscreen-line.active { color:#fff; text-shadow:0 0 25px rgba(255,77,166,.38); }
-        .lyrics-fullscreen-empty { max-width:100%; box-sizing:border-box; color:var(--text-muted); line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; padding:24px 8px; }
+        .lyrics-fullscreen-empty { max-width:100%; box-sizing:border-box; color:var(--text-muted); line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; padding:18px 6px; }
         @media (max-height:560px) {
-            .lyrics-fullscreen-view { padding-top:calc(6px + env(safe-area-inset-top,0px)); padding-bottom:calc(6px + env(safe-area-inset-bottom,0px)); }
-            .lyrics-fullscreen-heading { margin:6px 0 4px; }
-            .lyrics-fullscreen-scroll { padding-top:10px; padding-bottom:30vh; }
-            .lyrics-fullscreen-line { padding-top:7px; padding-bottom:7px; }
+            .lyrics-fullscreen-view { padding-top:calc(4px + env(safe-area-inset-top,0px)); padding-bottom:calc(4px + env(safe-area-inset-bottom,0px)); }
+            .lyrics-fullscreen-top { min-height:34px; }
+            .lyrics-fullscreen-top button { width:34px; height:34px; flex-basis:34px; }
+            .lyrics-fullscreen-heading { margin:3px 0 2px; }
+            .lyrics-fullscreen-scroll { padding-top:5px; padding-bottom:12vh; }
+            .lyrics-fullscreen-line { padding-top:4px; padding-bottom:4px; line-height:1.24; }
         }
         @media (min-width:761px) {
             .lyrics-fullscreen-view { padding-left:max(28px,calc((100vw - 760px)/2)); padding-right:max(28px,calc((100vw - 760px)/2)); }
@@ -748,6 +751,214 @@
             .hud-media-controls { gap:2px; }
         }
     </style>
+    <style>
+        /* Keep the lyrics sheet above every dock, tab bar, and desktop panel on Android. */
+        .lyrics-fullscreen-view {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            height: 100dvh !important;
+            z-index: 20000 !important;
+            display: none;
+            pointer-events: auto !important;
+        }
+        body.lyrics-fullscreen-open .lyrics-fullscreen-view {
+            display: flex !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+        body.lyrics-fullscreen-open .top-system-header,
+        body.lyrics-fullscreen-open .mobile-tab-bar,
+        body.lyrics-fullscreen-open .mobile-toolbar {
+            visibility: hidden !important;
+            pointer-events: none !important;
+        }
+        .lyrics-fullscreen-view button { pointer-events: auto !important; }
+
+        /* Compact, viewport-aware lyrics layout for smaller Android phones. */
+        .lyrics-fullscreen-view {
+            padding-top: max(6px, env(safe-area-inset-top, 0px)) !important;
+            padding-right: max(14px, env(safe-area-inset-right, 0px)) !important;
+            padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)) !important;
+            padding-left: max(14px, env(safe-area-inset-left, 0px)) !important;
+            box-sizing: border-box !important;
+            gap: 0 !important;
+        }
+        .lyrics-fullscreen-top {
+            min-height: 40px !important;
+            height: 40px;
+            flex: 0 0 40px !important;
+        }
+        .lyrics-fullscreen-top button {
+            width: 38px !important;
+            height: 38px !important;
+            flex-basis: 38px !important;
+            min-height: 38px !important;
+            font-size: 1.05rem !important;
+        }
+        .lyrics-fullscreen-heading {
+            margin: clamp(5px, 1.4vh, 12px) 0 4px !important;
+            padding: 0 4px !important;
+        }
+        .lyrics-fullscreen-heading strong {
+            font-size: clamp(.92rem, 4vw, 1.12rem) !important;
+            line-height: 1.22 !important;
+        }
+        .lyrics-fullscreen-heading span {
+            margin-top: 2px !important;
+            font-size: clamp(.72rem, 3.2vw, .84rem) !important;
+            line-height: 1.25 !important;
+        }
+        .lyrics-download-btn {
+            min-height: 32px !important;
+            height: 32px;
+            margin: 6px auto 0 !important;
+            padding: 0 14px !important;
+            font-size: .76rem !important;
+        }
+        .lyrics-fullscreen-scroll {
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+            padding: clamp(8px, 2vh, 18px) 4px 22px !important;
+            scroll-padding-top: 16px;
+            scroll-padding-bottom: 22px;
+        }
+        .lyrics-fullscreen-line {
+            font-size: clamp(.98rem, 4.5vw, 1.32rem) !important;
+            line-height: 1.28 !important;
+            padding: clamp(6px, 1.4vh, 10px) 3px !important;
+            font-weight: 700 !important;
+        }
+        .lyrics-fullscreen-empty {
+            padding: 12px 6px !important;
+            font-size: .88rem;
+            line-height: 1.45 !important;
+        }
+        @media (max-height: 700px) {
+            .lyrics-fullscreen-heading { margin-top: 3px !important; margin-bottom: 2px !important; }
+            .lyrics-fullscreen-scroll { padding-top: 4px !important; }
+            .lyrics-fullscreen-line { padding-top: 5px !important; padding-bottom: 5px !important; }
+            .lyrics-download-btn { margin-top: 3px !important; }
+        }
+        @media (max-width: 380px) {
+            .lyrics-fullscreen-view { padding-left: 10px !important; padding-right: 10px !important; }
+            .lyrics-fullscreen-line { font-size: clamp(.92rem, 4.3vw, 1.18rem) !important; }
+        }
+    </style>
+    <style>
+        /* Final Android lyrics layout: reserve a fixed header and let lyrics use every remaining pixel. */
+        .lyrics-fullscreen-view {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100% !important;
+            height: 100vh !important;
+            height: 100dvh !important;
+            max-height: 100dvh !important;
+            box-sizing: border-box !important;
+            display: none;
+            flex-direction: column !important;
+            gap: 0 !important;
+            overflow: hidden !important;
+            padding: max(4px, env(safe-area-inset-top, 0px)) 10px max(4px, env(safe-area-inset-bottom, 0px)) !important;
+        }
+        body.lyrics-fullscreen-open .lyrics-fullscreen-view { display: flex !important; }
+        body.lyrics-fullscreen-open { overflow: hidden !important; }
+        .lyrics-fullscreen-top {
+            flex: 0 0 36px !important;
+            min-height: 36px !important;
+            height: 36px !important;
+            margin: 0 !important;
+            align-items: center !important;
+        }
+        .lyrics-fullscreen-top button {
+            flex: 0 0 34px !important;
+            width: 34px !important;
+            min-width: 34px !important;
+            height: 34px !important;
+            min-height: 34px !important;
+        }
+        .lyrics-fullscreen-heading {
+            flex: 0 0 auto !important;
+            min-height: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+            margin: 4px 0 2px !important;
+            padding: 0 4px !important;
+            text-align: center !important;
+        }
+        .lyrics-fullscreen-heading strong {
+            display: -webkit-box !important;
+            -webkit-box-orient: vertical !important;
+            -webkit-line-clamp: 2 !important;
+            overflow: hidden !important;
+            overflow-wrap: anywhere !important;
+            font-size: clamp(.88rem, 3.8vw, 1.08rem) !important;
+            line-height: 1.16 !important;
+        }
+        .lyrics-fullscreen-heading span {
+            display: block !important;
+            overflow: hidden !important;
+            white-space: nowrap !important;
+            text-overflow: ellipsis !important;
+            margin-top: 1px !important;
+            font-size: .72rem !important;
+            line-height: 1.15 !important;
+        }
+        .lyrics-download-btn {
+            min-height: 28px !important;
+            height: 28px !important;
+            margin: 4px auto 0 !important;
+            padding: 0 12px !important;
+            font-size: .72rem !important;
+        }
+        .lyrics-fullscreen-scroll {
+            display: block !important;
+            flex: 1 1 0 !important;
+            height: 0 !important;
+            min-height: 0 !important;
+            min-width: 0 !important;
+            width: 100% !important;
+            max-height: 100% !important;
+            box-sizing: border-box !important;
+            overflow-x: hidden !important;
+            overflow-y: auto !important;
+            overscroll-behavior: contain !important;
+            -webkit-overflow-scrolling: touch !important;
+            padding: 8px 4px 14px !important;
+            scroll-padding: 8px 0 !important;
+        }
+        .lyrics-fullscreen-line {
+            max-width: 100% !important;
+            overflow-wrap: anywhere !important;
+            font-size: clamp(.9rem, 4.1vw, 1.18rem) !important;
+            line-height: 1.24 !important;
+            padding: 5px 3px !important;
+        }
+        .lyrics-fullscreen-empty {
+            padding: 10px 6px !important;
+            font-size: .84rem !important;
+            line-height: 1.4 !important;
+        }
+        @media (max-height: 680px) {
+            .lyrics-fullscreen-heading { margin-top: 2px !important; }
+            .lyrics-download-btn { height: 25px !important; min-height: 25px !important; margin-top: 2px !important; }
+            .lyrics-fullscreen-scroll { padding-top: 4px !important; padding-bottom: 8px !important; }
+            .lyrics-fullscreen-line { padding-top: 4px !important; padding-bottom: 4px !important; line-height: 1.18 !important; }
+        }
+        @media (max-height: 520px) {
+            .lyrics-fullscreen-top { flex-basis: 30px !important; min-height: 30px !important; height: 30px !important; }
+            .lyrics-fullscreen-top button { width: 28px !important; min-width: 28px !important; height: 28px !important; min-height: 28px !important; }
+            .lyrics-fullscreen-heading strong { -webkit-line-clamp: 1 !important; }
+            .lyrics-fullscreen-heading span { display: none !important; }
+            .lyrics-download-btn { display: none !important; }
+        }
+        @media (max-width: 360px) {
+            .lyrics-fullscreen-view { padding-left: 7px !important; padding-right: 7px !important; }
+            .lyrics-fullscreen-line { font-size: .92rem !important; }
+        }
+    </style>
 </head>
 <body>
     <!-- FLOATING CONTEXT MENU -->
@@ -860,7 +1071,8 @@
                 <div class="picard-window-panel">
                     <div class="picard-panel-header">Library Database</div>
                     <div class="editor-action-row">
-                        <button class="editor-mini-btn" id="dl-lrc-btn" disabled>Fetch Web LRC</button>
+                        <button class="editor-mini-btn" id="dl-lrc-btn" disabled>Search Web for Lyrics</button>
+                        <small id="web-lrc-status" style="display:block;color:var(--text-muted);margin-top:8px;line-height:1.4;">Select a track to search for timed LRC or plain lyrics.</small>
                     </div>
                     <div class="picard-table-container">
                         <table class="picard-native-table">
@@ -1071,6 +1283,44 @@
     <video id="pip-video" muted playsinline></video>
 
     <script>
+        // Keep browser storage mirrored in Android's app-private SharedPreferences.
+        // This survives WebView recreation and normal app closes on Android.
+        (function installDurableStorageBridge() {
+            try {
+                if (!window.AndroidStorage || !window.Storage) return;
+                const proto = Storage.prototype;
+                const nativeGet = proto.getItem;
+                const nativeSet = proto.setItem;
+                const nativeRemove = proto.removeItem;
+                const nativeClear = proto.clear;
+                proto.getItem = function(key) {
+                    // Android is the durable source of truth; WebView's file:// storage can be reset.
+                    try {
+                        const durableValue = window.AndroidStorage.getItem(String(key));
+                        if (durableValue !== null && durableValue !== undefined) {
+                            nativeSet.call(this, key, durableValue);
+                            return durableValue;
+                        }
+                    } catch (error) {}
+                    return nativeGet.call(this, key);
+                };
+                proto.setItem = function(key, value) {
+                    const stringKey = String(key), stringValue = String(value);
+                    // Write through to Android first (synchronous commit), then keep WebView storage in sync.
+                    try { window.AndroidStorage.saveItem(stringKey, stringValue); } catch (error) {}
+                    nativeSet.call(this, stringKey, stringValue);
+                };
+                proto.removeItem = function(key) {
+                    nativeRemove.call(this, key);
+                    try { window.AndroidStorage.removeItem(String(key)); } catch (error) {}
+                };
+                proto.clear = function() {
+                    nativeClear.call(this);
+                    try { window.AndroidStorage.clearAll(); } catch (error) {}
+                };
+            } catch (error) { console.warn('Native storage bridge unavailable:', error); }
+        })();
+
         // MOUSE TRACKING BACKGROUND
         document.addEventListener('mousemove', (e) => {
             document.documentElement.style.setProperty('--mouse-x', `${(e.clientX / window.innerWidth) * 100}%`);
@@ -1416,13 +1666,25 @@
             }
         });
 
+        function syncAndroidBackgroundPlayback() {
+            try {
+                if (!window.AndroidPlayback || typeof window.AndroidPlayback.setActive !== 'function') return;
+                const track = playlist[currentIndex];
+                window.AndroidPlayback.setActive(!audio.paused && !audio.ended,
+                    track?.title || 'Music Player', track?.artist || '');
+            } catch (error) { console.warn('Could not update background playback service:', error); }
+        }
+
         audio.addEventListener('play', () => {
             if (sideVideoSync.src) sideVideoSync.play();
+            syncAndroidBackgroundPlayback();
         });
 
         audio.addEventListener('pause', () => {
             if (sideVideoSync.src) sideVideoSync.pause();
+            syncAndroidBackgroundPlayback();
         });
+        audio.addEventListener('ended', syncAndroidBackgroundPlayback);
 
         audio.addEventListener('seeked', () => {
             if (sideVideoSync.src) sideVideoSync.currentTime = audio.currentTime;
@@ -1706,7 +1968,7 @@
         }
         
         document.getElementById('clear-cache-btn').addEventListener('click', () => {
-            if(confirm("Erase saved metadata, settings, playlists, and folder access?")) { ['metaStudioTags', PREFERENCES_KEY, PLAYLISTS_STORAGE_KEY, LIBRARY_DATA_KEY].forEach(key => localStorage.removeItem(key)); openIDB().then(db => { const tx = db.transaction('handles', 'readwrite'); tx.objectStore('handles').clear(); tx.oncomplete = () => window.location.reload(); }).catch(() => window.location.reload()); }
+            if(confirm("Erase saved metadata, settings, playlists, and folder access?")) { ['metaStudioTags', PREFERENCES_KEY, PLAYLISTS_STORAGE_KEY, LIBRARY_DATA_KEY, 'androidSavedFolderUri'].forEach(key => localStorage.removeItem(key)); openIDB().then(db => { const tx = db.transaction('handles', 'readwrite'); tx.objectStore('handles').clear(); tx.oncomplete = () => window.location.reload(); }).catch(() => window.location.reload()); }
         });
 
         function openIDB() {
@@ -1826,6 +2088,19 @@
                 savePlayerPreferences();
             });
             restorePlayerPreferences();
+            // Re-open the Android folder grant saved by the native document picker.
+            // This rebuilds the library from the original files instead of trying to persist temporary File objects.
+            try {
+                if (window.AndroidFolder && typeof window.AndroidFolder.getSavedFolderData === 'function') {
+                    const savedFolderJson = window.AndroidFolder.getSavedFolderData();
+                    if (savedFolderJson) {
+                        const savedFolder = JSON.parse(savedFolderJson);
+                        if (savedFolder && Array.isArray(savedFolder.files) && savedFolder.files.length) {
+                            await window.onAndroidFolderPicked(savedFolder);
+                        }
+                    }
+                }
+            } catch (error) { console.warn('Could not restore saved Android music folder:', error); }
             ['cfg-auto-advance', 'cfg-crossfade', 'volume-slider'].forEach(id => {
                 const control = document.getElementById(id);
                 if (control) control.addEventListener('change', savePlayerPreferences);
@@ -2130,14 +2405,22 @@
         }
 
         function parseLRC(lrcText) {
-            const lines = lrcText.split(/\r?\n/);
             const parsed = [];
-            const regex = /\[(\d{2,}):(\d{2}(?:\.\d{1,3})?)\](.*)/;
-            lines.forEach(line => {
-                const match = line.match(regex);
-                if (match) parsed.push({ time: parseInt(match[1]) * 60 + parseFloat(match[2]), text: match[3].trim() || "♪" });
-            });
-            return parsed;
+            let offset = 0;
+            const lines = String(lrcText || '').replace(/^\uFEFF/, '').split(/\r?\n/);
+            for (const rawLine of lines) {
+                const offsetMatch = rawLine.match(/^\[offset:([+-]?\d+)\]/i);
+                if (offsetMatch) { offset = Number(offsetMatch[1]) / 1000; continue; }
+                const stamps = [...rawLine.matchAll(/\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g)];
+                if (!stamps.length) continue;
+                const text = rawLine.replace(/\[(?:\d{1,3}:\d{2})(?:[.:]\d{1,3})?\]/g, '').trim() || '♪';
+                for (const stamp of stamps) {
+                    const fraction = stamp[3] ? Number('0.' + stamp[3]) : 0;
+                    const time = Number(stamp[1]) * 60 + Number(stamp[2]) + fraction + offset;
+                    if (time >= 0) parsed.push({ time, text });
+                }
+            }
+            return parsed.sort((a,b) => a.time - b.time);
         }
 
         function renderSyncedLyrics(track) {
@@ -2238,11 +2521,38 @@
             document.getElementById('tab-queue-btn')?.click();
         });
         document.getElementById('mobile-lyrics-toggle')?.addEventListener('click', (event) => {
+            event.preventDefault();
             event.stopImmediatePropagation();
-            document.body.classList.remove('mobile-menu-open');
-            document.body.classList.toggle('lyrics-fullscreen-open');
-            if (document.body.classList.contains('lyrics-fullscreen-open')) renderFullscreenLyrics(playlist[currentIndex]);
+            const opening = !document.body.classList.contains('lyrics-fullscreen-open');
+            document.body.classList.toggle('lyrics-fullscreen-open', opening);
+            document.body.classList.remove('lyrics-open', 'mobile-menu-open');
+            if (opening) {
+                renderFullscreenLyrics(playlist[currentIndex] || null);
+                requestAnimationFrame(() => {
+                    const pane = document.getElementById('lyrics-fullscreen-lines');
+                    if (pane) pane.scrollTop = 0;
+                });
+            }
         }, true);
+        // Android WebView can report a layout viewport taller than the visible screen when system bars are shown.
+        // Track VisualViewport so the lyrics overlay always ends at the real visible edge, including rotation.
+        (function syncLyricsViewport() {
+            const viewport = window.visualViewport;
+            const update = () => {
+                const height = viewport ? viewport.height : window.innerHeight;
+                const top = viewport ? viewport.offsetTop : 0;
+                document.documentElement.style.setProperty('--lyrics-viewport-height', Math.max(1, height) + 'px');
+                document.documentElement.style.setProperty('--lyrics-viewport-top', Math.max(0, top) + 'px');
+            };
+            update();
+            if (viewport) {
+                viewport.addEventListener('resize', update);
+                viewport.addEventListener('scroll', update);
+            }
+            window.addEventListener('resize', update);
+            window.addEventListener('orientationchange', () => setTimeout(update, 120));
+        })();
+
         audio.addEventListener('timeupdate', updateFullscreenLyricPosition);
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape') document.body.classList.remove('lyrics-fullscreen-open');
@@ -2495,6 +2805,10 @@
         function loadTrackIntoEditor(idx) {
             editingIndex = idx;
             const track = playlist[idx];
+            const webLyricsButton = document.getElementById('dl-lrc-btn');
+            if (webLyricsButton) webLyricsButton.disabled = false;
+            const webLyricsStatus = document.getElementById('web-lrc-status');
+            if (webLyricsStatus) webLyricsStatus.textContent = (track.syncedLyrics || track.lyrics) ? 'Local or embedded lyrics found. You can still search online for a timed version.' : 'No local lyrics found yet. Search the online lyrics catalog.';
 
             document.getElementById('selected-file-id').textContent = track.originalName;
             
@@ -2523,6 +2837,62 @@
 
             renderEditorTable();
         }
+
+        document.getElementById('dl-lrc-btn')?.addEventListener('click', async () => {
+            const track = playlist[editingIndex];
+            const status = document.getElementById('web-lrc-status');
+            const button = document.getElementById('dl-lrc-btn');
+            if (!track) { if(status) status.textContent = 'Select a track first.'; return; }
+            if (!track.title || !track.artist || track.artist === 'Unknown Artist') {
+                if(status) status.textContent = 'Add the correct title and artist in the fields first, then search again.';
+                return;
+            }
+            const title = document.getElementById('tag-title')?.value?.trim() || track.title;
+            const artist = document.getElementById('tag-artist')?.value?.trim() || track.artist;
+            const album = document.getElementById('tag-album')?.value?.trim() || track.album;
+            button.disabled = true;
+            button.textContent = 'Searching…';
+            if(status) status.textContent = 'Searching the LRCLIB online lyrics catalog…';
+            try {
+                const params = new URLSearchParams({ track_name: title, artist_name: artist });
+                if (album && album !== 'Unknown Album') params.set('album_name', album);
+                const response = await fetch('https://lrclib.net/api/search?' + params.toString(), {
+                    method: 'GET',
+                    headers: { 'Lrclib-Client': 'LunaMusicPlayer/1.0 (https://github.com/luna315ee/Music-Player-Android)' }
+                });
+                if (!response.ok) {
+                    if (response.status === 404) throw new Error('No lyrics match found.');
+                    if (response.status === 429) throw new Error('The lyrics service is rate-limiting requests. Wait a moment and try again.');
+                    throw new Error('The lyrics service returned HTTP ' + response.status + '.');
+                }
+                const results = await response.json();
+                if (!Array.isArray(results) || !results.length) throw new Error('No matching lyrics were found online.');
+                const norm = value => String(value || '').toLocaleLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+                const exact = results.filter(item => norm(item.trackName || item.name) === norm(title) && norm(item.artistName) === norm(artist));
+                const candidates = exact.length ? exact : results;
+                candidates.sort((a,b) => Number(Boolean(b.syncedLyrics)) - Number(Boolean(a.syncedLyrics)));
+                const match = candidates[0];
+                const lyrics = match.syncedLyrics || match.plainLyrics || '';
+                if (!lyrics.trim()) throw new Error('A track match was found, but it has no lyrics text.');
+                track.syncedLyrics = match.syncedLyrics || null;
+                track.lyrics = lyrics;
+                track.parsedLyrics = track.syncedLyrics ? parseLRC(track.syncedLyrics) : [];
+                track.lyricsSource = 'LRCLIB';
+                saveMetadata(track);
+                document.getElementById('tag-lyrics').value = lyrics;
+                if (currentIndex === editingIndex) {
+                    renderSyncedLyrics(track);
+                    renderFullscreenLyrics(track);
+                }
+                const kind = track.syncedLyrics ? 'synchronized LRC lyrics' : 'plain lyrics (this match has no timestamps)';
+                if(status) status.textContent = 'Found ' + kind + ' for ' + (match.trackName || title) + ' — ' + (match.artistName || artist) + '. Saved to this app’s metadata cache.';
+            } catch (error) {
+                if(status) status.textContent = error.message || 'Could not search for lyrics. Check your internet connection and try again.';
+            } finally {
+                button.disabled = editingIndex < 0 || !playlist[editingIndex];
+                button.textContent = 'Search Web for Lyrics';
+            }
+        });
 
         document.getElementById('save-tags-btn').addEventListener('click', () => {
             if (editingIndex === -1 || !playlist[editingIndex]) return;
@@ -3587,10 +3957,7 @@
                 document.body.classList.toggle('mobile-menu-open');
                 document.body.classList.remove('lyrics-open');
             });
-            if (lyricsButton) lyricsButton.addEventListener('click', function () {
-                document.body.classList.toggle('lyrics-open');
-                document.body.classList.remove('mobile-menu-open');
-            });
+
             document.addEventListener('click', function (event) {
                 if (document.body.classList.contains('mobile-menu-open') &&
                     !event.target.closest('.sidebar') && !event.target.closest('#mobile-menu-toggle')) {
