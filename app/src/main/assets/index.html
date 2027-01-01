@@ -1874,7 +1874,7 @@
                                 let rawYear = (tags.year && typeof tags.year === 'string') ? tags.year.trim() : ((tags.year && typeof tags.year === 'number') ? String(tags.year) : "");
                                 let rawGenre = (tags.genre && typeof tags.genre === 'string') ? tags.genre.trim() : "";
                                 let parsedLyrics = "";
-                                if (tags.lyrics && typeof tags.lyrics.lyrics === 'string') parsedLyrics = tags.lyrics.lyrics;
+                    if (tags.lyrics && /\[\d{2}:\d{2}(?:\.\d{1,3})?\]/.test(tags.lyrics)) trackObj.syncedLyrics = tags.lyrics;
                                 else if (tags.USLT && typeof tags.USLT.lyrics === 'string') parsedLyrics = tags.USLT.lyrics;
                                 let synced = /\[\d{2}:\d{2}\.\d{2,3}\]/.test(parsedLyrics) ? parsedLyrics : null;
                                 let coverImage = null;
