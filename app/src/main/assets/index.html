@@ -2218,7 +2218,7 @@
             const lyricsText = track.syncedLyrics || track.lyrics || '';
             if (!lyricsText.trim()) { alert('No embedded lyrics are available for this song.'); return; }
             const safeName = (track.title || track.originalName || 'lyrics').replace(/[\\/:*?"<>|]+/g, '_');
-            const filename = safeName + (track.syncedLyrics ? '.lrc' : '.txt');
+            const filename = safeName + '.lrc';
             if (window.AndroidLyrics && typeof window.AndroidLyrics.saveLyrics === 'function') {
                 window.AndroidLyrics.saveLyrics(filename, lyricsText);
                 return;
