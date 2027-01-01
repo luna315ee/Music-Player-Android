@@ -10,6 +10,7 @@ on:
       - feature/apple-music-mobile-redesign
       - fix/mobile-player-bar-play-pause
       - feature/mobile-library-scrolling
+      - feature/fullscreen-embedded-lyrics
   pull_request:
     branches:
       - main
