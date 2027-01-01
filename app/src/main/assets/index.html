@@ -1339,6 +1339,7 @@
                     item.onclick = () => {
                         if (!userPlaylists[pName].includes(track)) {
                             userPlaylists[pName].push(track);
+                            persistPlaylists();
                         }
                         hideContextMenu();
                     };
@@ -1389,6 +1390,7 @@
                     const trimmed = pName.trim();
                     if (!userPlaylists[trimmed]) userPlaylists[trimmed] = [];
                     userPlaylists[trimmed].push(ctxTargetTrack);
+                    persistPlaylists();
                     renderPlaylistSidebar();
                 }
             }
