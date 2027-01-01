@@ -1,0 +1,2871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Music Player Engine & Meta Studio Pro</title>
+    
+
+    <style>
+        :root {
+            --sidebar-width: 270px;
+            --lyrics-width: 360px;
+            
+            --apple-dark-bg: rgba(12, 7, 10, 0.08); 
+            --apple-window-bg: #070405;
+            
+            --apple-pink: #ff4da6; 
+            --apple-pink-hover: rgba(255, 77, 166, 0.15);
+            --text-main: #ffffff;
+            --text-muted: #94858b;
+            --border-color: rgba(255, 77, 166, 0.12);
+            
+            --pink-gradient-start: #ff75bd;
+            --pink-gradient-end: #ff0077;
+            --pink-border: rgba(255, 0, 119, 0.35);
+            --pink-glow: rgba(255, 0, 119, 0.2);
+            
+            --glass-blur: 40px;
+            --glass-border: rgba(255, 255, 255, 0.03); 
+            --glass-highlight: rgba(255, 255, 255, 0.08); 
+            --floating-shadow: 0 30px 70px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            
+            --card-radius: 16px;
+
+            --mouse-x: 50%;
+            --mouse-y: 50%;
+        }
+
+        body {
+            background-color: var(--apple-window-bg);
+            background-image: 
+                radial-gradient(circle at var(--mouse-x) var(--mouse-y), var(--pink-glow) 0%, transparent 50%),
+                radial-gradient(circle at calc(100% - var(--mouse-x)) calc(100% - var(--mouse-y)), var(--apple-pink-hover) 0%, transparent 50%);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+            user-select: none;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* CUSTOM CONTEXT MENU */
+        .custom-context-menu {
+            position: fixed;
+            display: none;
+            z-index: 10000;
+            background: var(--apple-dark-bg);
+            backdrop-filter: blur(var(--glass-blur));
+            -webkit-backdrop-filter: blur(var(--glass-blur));
+            border: 1px solid var(--glass-border);
+            border-top: 1px solid var(--glass-highlight);
+            border-left: 1px solid var(--glass-highlight);
+            border-radius: 16px;
+            box-shadow: var(--floating-shadow);
+            padding: 6px;
+            min-width: 200px;
+            flex-direction: column;
+            gap: 2px;
+            animation: fadeInCtx 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes fadeInCtx {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .custom-context-menu.active {
+            display: flex;
+        }
+
+        .context-menu-item {
+            padding: 9px 12px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-main);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .context-menu-item:hover {
+            background: var(--apple-pink-hover);
+            color: var(--apple-pink);
+        }
+
+        .context-menu-divider {
+            height: 1px;
+            background: rgba(255, 255, 255, 0.05);
+            margin: 4px 0;
+        }
+
+        .context-menu-title {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            padding: 6px 12px 2px 12px;
+            font-weight: 700;
+            opacity: 0.7;
+        }
+
+        .sidebar-trigger-zone { position: fixed; left: 0; top: 0; bottom: 0; width: 25px; z-index: 99; cursor: pointer; }
+
+        .sidebar {
+            position: fixed;
+            left: calc(-1 * var(--sidebar-width) - 40px);
+            top: 20px; bottom: 20px;
+            width: var(--sidebar-width);
+            background: var(--apple-dark-bg);
+            backdrop-filter: blur(var(--glass-blur));
+            -webkit-backdrop-filter: blur(var(--glass-blur));
+            border: 1px solid var(--glass-border);
+            border-top: 1px solid var(--glass-highlight);
+            border-left: 1px solid var(--glass-highlight);
+            border-radius: 24px;
+            box-shadow: var(--floating-shadow);
+            display: flex; flex-direction: column; padding: 28px 18px; box-sizing: border-box;
+            transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), left 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+            z-index: 100;
+        }
+
+        .sidebar-trigger-zone:hover + .sidebar, .sidebar:hover { transform: translateX(calc(var(--sidebar-width) + 60px)); }
+
+        .apple-logo-area { display: flex; align-items: center; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 25px; padding-left: 10px; color: var(--pink-gradient-start); text-shadow: 0 0 20px var(--pink-glow); }
+        .apple-logo-area span { margin-left: 6px; color: var(--text-main); font-weight: 500; opacity: 0.95; }
+
+        .sidebar-search-box { padding: 0 8px 20px 8px; }
+        .sidebar-search-box input { width: 100%; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255,255,255,0.05); color: #fff; padding: 10px 12px 10px 36px; border-radius: 12px; font-size: 0.88rem; outline: none; box-sizing: border-box; transition: all 0.3s ease; }
+        .sidebar-search-box input:focus { border-color: var(--apple-pink); background: rgba(0, 0, 0, 0.6); box-shadow: 0 0 15px rgba(255, 77, 166, 0.2); }
+        .sidebar-search-container { position: relative; }
+        .sidebar-search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 0.85rem; color: var(--text-muted); pointer-events: none; opacity: 0.7; }
+
+        .sidebar-scroll-wrapper { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 24px; margin-bottom: 15px; padding-right: 4px; }
+        .sidebar-scroll-wrapper::-webkit-scrollbar { width: 4px; }
+        .sidebar-scroll-wrapper::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 2px; }
+
+        .sidebar-nav-group { display: flex; flex-direction: column; gap: 4px; }
+        .sidebar-section-title { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-muted); padding-left: 14px; margin-bottom: 8px; font-weight: 700; opacity: 0.6; }
+
+        .sidebar-item { display: flex; align-items: center; gap: 12px; padding: 11px 14px; color: rgba(255, 255, 255, 0.7); font-size: 0.9rem; font-weight: 500; border-radius: 14px; cursor: pointer; transition: all 0.25s ease; border: 1px solid transparent; }
+        .sidebar-item:hover { background-color: rgba(255, 255, 255, 0.04); color: #ffffff; transform: translateX(2px); }
+        .sidebar-item.active { background-color: var(--apple-pink-hover); color: #fff; font-weight: 600; border: 1px solid rgba(255, 77, 166, 0.2); }
+        .sidebar-icon { font-size: 1.1rem; width: 20px; text-align: center; }
+
+        .sidebar-footer-controls { border-top: 1px solid rgba(255, 255, 255, 0.05); padding-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+        .sidebar-action-btn { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.05); color: #fff; padding: 11px 14px; border-radius: 14px; display: flex; align-items: center; gap: 10px; font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+        .sidebar-action-btn:hover { background: rgba(255, 255, 255, 0.07); border-color: rgba(255,255,255,0.1); }
+        .sidebar-action-btn.primary-action { background: linear-gradient(135deg, var(--pink-gradient-start), var(--pink-gradient-end)); border: none; color: #000; font-weight: 700; }
+        .sidebar-action-btn.primary-action:hover { filter: brightness(1.08); box-shadow: 0 8px 24px var(--pink-glow); }
+        .sidebar-action-btn svg { width: 16px; height: 16px; fill: currentColor; }
+
+        .sidebar-volume-box { display: flex; align-items: center; gap: 10px; font-size: 0.82rem; color: var(--text-muted); padding: 4px 8px; }
+        .sidebar-volume-box input { flex: 1; accent-color: var(--apple-pink); cursor: pointer; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); outline: none; }
+
+        .main-window-container { flex: 1; display: flex; flex-direction: column; background-color: transparent; min-width: 0; position: relative; padding-left: 50px; padding-right: 50px; width: 100%; transition: padding-left 0.5s cubic-bezier(0.16, 1, 0.3, 1), padding-right 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+        .sidebar-zone-open .main-window-container { padding-left: calc(var(--sidebar-width) + 50px); }
+        body.is-playing-song .main-window-container { padding-right: calc(var(--lyrics-width) + 50px); }
+
+        .top-system-header { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); width: calc(100% - 100px); max-width: 860px; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; box-sizing: border-box; background: var(--apple-dark-bg); backdrop-filter: blur(var(--glass-blur)); -webkit-backdrop-filter: blur(var(--glass-blur)); border: 1px solid var(--glass-border); border-top: 1px solid var(--glass-highlight); border-left: 1px solid var(--glass-highlight); border-radius: 24px; box-shadow: var(--floating-shadow); padding: 16px 24px; transition: left 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), width 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+        .sidebar-zone-open .top-system-header { left: calc(50% + (var(--sidebar-width) / 2)); }
+        body.is-playing-song .top-system-header { left: calc(50% - (var(--lyrics-width) / 2)); }
+        .sidebar-zone-open.is-playing-song .top-system-header { left: calc(50% + (var(--sidebar-width) / 2) - (var(--lyrics-width) / 2)); }
+
+        .apple-hud-display { width: 100%; background-color: transparent; border: none; box-shadow: none; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; padding: 0; }
+        .hud-progress-wrapper { width: 100%; display: flex; align-items: center; gap: 14px; font-size: 0.78rem; color: var(--text-muted); font-weight: 600; box-sizing: border-box; padding: 0 4px; }
+        .progress-slider-container { flex: 1; position: relative; display: flex; align-items: center; }
+        
+        .hud-progress-timeline { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); outline: none; cursor: pointer; }
+        .hud-progress-timeline::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 10px; height: 10px; border-radius: 50%; background: #ffffff; cursor: pointer; box-shadow: 0 0 10px var(--apple-pink); transition: transform 0.15s ease; border: 2px solid var(--apple-pink); }
+        .hud-progress-timeline:hover::-webkit-slider-thumb { transform: scale(1.3); }
+
+        .hud-media-controls { display: flex; align-items: center; gap: 8px; }
+        .hud-media-controls button { background: linear-gradient(135deg, var(--pink-gradient-start), var(--pink-gradient-end)); border: none; width: 36px; height: 36px; border-radius: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; box-shadow: 0 4px 10px rgba(0,0,0,0.15); }
+        .hud-media-controls button svg { width: 14px; height: 14px; fill: #ffffff; }
+        .hud-media-controls button:hover { transform: translateY(-1px); box-shadow: 0 6px 16px var(--pink-glow); filter: brightness(1.05); }
+        .hud-media-controls #play-btn { width: 44px; height: 44px; border-radius: 14px; }
+        .hud-media-controls #play-btn svg { width: 16px; height: 16px; }
+
+        .hud-btn-secondary { background: transparent !important; border: none !important; color: var(--text-muted); box-shadow: none !important; width: 34px !important; height: 34px !important; opacity: 0.7; transition: all 0.2s; }
+        .hud-btn-secondary svg { fill: currentColor; }
+        .hud-btn-secondary:hover { opacity: 1; color: #fff; background: rgba(255,255,255,0.05) !important; border-radius: 10px; }
+        
+        .hud-btn-secondary.active-mode { 
+            color: var(--apple-pink) !important; 
+            background: var(--apple-pink-hover) !important; 
+            opacity: 1; 
+            border-radius: 10px;
+        }
+
+        .hud-track-centerpiece { flex: 1; margin: 0 24px; display: flex; align-items: center; gap: 14px; justify-content: flex-start; min-width: 0; }
+        .hud-cover-art { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; display: none; box-shadow: 0 8px 20px rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.05); }
+        .hud-title-line { font-size: 0.92rem; font-weight: 600; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-main); letter-spacing: -0.2px; }
+        .hud-sub-line { font-size: 0.78rem; color: var(--text-muted); margin: 3px 0 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.8; }
+
+        .right-sidebar { position: fixed; right: calc(-1 * var(--lyrics-width) - 40px); top: 20px; bottom: 20px; width: var(--lyrics-width); background: var(--apple-dark-bg); backdrop-filter: blur(var(--glass-blur)); -webkit-backdrop-filter: blur(var(--glass-blur)); border: 1px solid var(--glass-border); border-top: 1px solid var(--glass-highlight); border-left: 1px solid var(--glass-highlight); border-radius: 24px; box-shadow: var(--floating-shadow); display: flex; flex-direction: column; padding: 24px 16px; box-sizing: border-box; transition: right 0.5s cubic-bezier(0.16, 1, 0.3, 1); z-index: 90; }
+        body.is-playing-song .right-sidebar { right: 20px; }
+
+        #side-video-player {
+            width: 100%;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+            display: none;
+            background: #000;
+            cursor: pointer;
+        }
+
+        .lyrics-panel-header { text-align: center; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; color: var(--apple-pink); margin-bottom: 10px; opacity: 0.8; display: flex; justify-content: center; gap: 16px; }
+        .tab-btn { cursor: pointer; transition: opacity 0.2s; opacity: 0.5; padding-bottom: 2px; }
+        .tab-btn.active-tab-head { opacity: 1; border-bottom: 2px solid var(--apple-pink); }
+        .lyrics-panel-track-info { text-align: center; font-size: 0.95rem; font-weight: 700; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 10px; padding: 0 14px 16px 14px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+        .lyrics-side-scroll { flex: 1; overflow-y: auto; mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%); display: flex; flex-direction: column; align-items: center; padding: 60% 12px; scroll-behavior: smooth; }
+        .lyrics-side-scroll::-webkit-scrollbar { width: 0; }
+        .side-lyric-line { font-size: 1.05rem; font-weight: 700; color: rgba(255,255,255,0.2); text-align: center; margin: 12px 0; transition: all 0.3s ease; cursor: pointer; width: 100%; line-height: 1.4; }
+        .side-lyric-line:hover { color: rgba(255,255,255,0.6); }
+        .side-lyric-line.active-lyric { color: #fff; transform: scale(1.06); text-shadow: 0 0 25px rgba(255,255,255,0.35); }
+
+        /* QUEUE CONTAINER STYLING */
+        .queue-container { flex: 1; overflow-y: auto; display: none; flex-direction: column; gap: 8px; padding: 10px 4px; }
+        .queue-container::-webkit-scrollbar { width: 4px; }
+        .queue-container::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+        .queue-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: rgba(255,255,255,0.02); border-radius: 10px; border: 1px solid rgba(255,255,255,0.03); font-size: 0.85rem; }
+        .queue-item:hover { background: rgba(255,255,255,0.05); }
+        .queue-item-info { flex: 1; min-width: 0; padding-right: 10px; }
+        .queue-item-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
+        .queue-item-artist { font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .queue-item-remove { cursor: pointer; color: var(--text-muted); padding: 4px 8px; font-weight: 700; font-size: 0.9rem; border-radius: 6px; }
+        .queue-item-remove:hover { color: #ff4444; background: rgba(255,68,68,0.1); }
+        .clear-queue-btn { margin-top: auto; padding: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; color: var(--text-muted); font-size: 0.78rem; font-weight: 600; cursor: pointer; text-align: center; }
+        .clear-queue-btn:hover { color: #fff; background: rgba(255,68,68,0.2); border-color: rgba(255,68,68,0.3); }
+
+        .content-scroll-pane { flex: 1; overflow-y: auto; padding: 40px 0px; box-sizing: border-box; position: relative; padding-bottom: 160px; }
+        .content-scroll-pane::-webkit-scrollbar { width: 6px; }
+        .content-scroll-pane::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.05); border-radius: 4px; }
+        .view-section { display: none; flex-direction: column; height: 100%; }
+        .view-section.active-pane { display: flex; }
+        .view-section h1 { font-size: 2.2rem; font-weight: 800; margin: 0 0 24px 0; letter-spacing: -0.8px; color: var(--text-main); }
+
+        .editorial-hero-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 35px; }
+        .editorial-banner-card { background: rgba(255, 255, 255, 0.01); border: 1px solid rgba(255,255,255,0.03); border-radius: var(--card-radius); padding: 24px; height: 150px; display: flex; flex-direction: column; justify-content: flex-end; position: relative; overflow: hidden; transition: all 0.3s ease; }
+        .editorial-banner-card:hover { transform: translateY(-2px); border-color: rgba(255, 77, 166, 0.25); background: rgba(255, 255, 255, 0.03); }
+        .banner-overline { font-size: 0.7rem; text-transform: uppercase; font-weight: 700; color: var(--apple-pink); letter-spacing: 1.5px; margin-bottom: 6px; opacity: 0.9; }
+        .banner-headline { font-size: 1.3rem; font-weight: 800; margin: 0 0 6px 0; letter-spacing: -0.3px; color: var(--text-main); }
+        .banner-paragraph { font-size: 0.85rem; color: var(--text-muted); margin: 0; opacity: 0.85; }
+
+        .section-label-row { font-size: 1.15rem; font-weight: 700; margin: 0 0 20px 0; border-bottom: 1px solid rgba(255,255,255,0.04); padding-bottom: 12px; letter-spacing: -0.2px; display: flex; justify-content: space-between; align-items: center; color: var(--text-main); }
+
+        .apple-songs-list-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 24px; margin-bottom: 40px; }
+        .music-row-strip { display: flex; align-items: center; padding: 12px 14px; background-color: rgba(255, 255, 255, 0.01); border: 1px solid rgba(255,255,255,0.02); border-radius: 12px; cursor: pointer; transition: all 0.2s ease; position: relative; }
+        .music-row-strip:hover { background-color: rgba(255, 255, 255, 0.03); border-color: rgba(255, 255, 255, 0.08); }
+        .music-row-strip.is-playing { background-color: var(--apple-pink-hover); border-color: rgba(255, 77, 166, 0.2); }
+        .music-strip-art { width: 40px; height: 40px; background-color: rgba(0,0,0,0.3); border-radius: 8px; margin-right: 14px; display: flex; align-items: center; justify-content: center; font-size: 1rem; border: 1px solid rgba(255,255,255,0.03); object-fit: cover; }
+        .music-strip-details { flex: 1; min-width: 0; padding-right: 15px; }
+        .music-strip-title { font-size: 0.92rem; font-weight: 600; margin: 0 0 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-main); }
+        .music-row-strip.is-playing .music-strip-title { color: var(--apple-pink); }
+        .music-strip-subtitle { font-size: 0.82rem; color: var(--text-muted); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.8; }
+
+        .picard-workspace-view { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; align-items: start; }
+        .picard-window-panel { background: rgba(255, 255, 255, 0.01); border: 1px solid var(--glass-border); border-top: 1px solid var(--glass-highlight); border-left: 1px solid var(--glass-highlight); border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; }
+        .picard-panel-header { background-color: rgba(0,0,0,0.15); padding: 14px 18px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); border-bottom: 1px solid rgba(255,255,255,0.04); display: flex; justify-content: space-between; align-items: center; }
+        .editor-action-row { display: flex; gap: 8px; padding: 12px 18px; background: rgba(0,0,0,0.08); border-bottom: 1px solid rgba(255,255,255,0.03); flex-wrap: wrap; }
+        .picard-table-container { max-height: 500px; overflow-y: auto; }
+        .picard-native-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; text-align: left; }
+        .picard-native-table th { padding: 12px 16px; background-color: rgba(0,0,0,0.1); color: var(--text-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.03); }
+        .picard-native-table td { padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.02); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; color: rgba(255,255,255,0.8); }
+        .picard-native-table tr { cursor: pointer; transition: background 0.15s; }
+        .picard-native-table tr:hover { background: rgba(255,255,255,0.03); }
+        .picard-native-table tr.active-metadata-row { background-color: var(--apple-pink-hover); color: var(--apple-pink); }
+        .picard-native-table tr.active-metadata-row td { color: #fff; font-weight: 500; }
+        .tag-form-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+        .tag-grid-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .tag-form-row { display: flex; flex-direction: column; gap: 5px; }
+        .tag-form-row label { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); letter-spacing: 0.3px; }
+        .tag-form-row input, .tag-form-row textarea { background-color: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.04); border-radius: 8px; padding: 10px 12px; color: var(--text-main); outline: none; font-size: 0.88rem; transition: border 0.2s; font-family: inherit; }
+        .tag-form-row textarea { resize: vertical; min-height: 90px; line-height: 1.4; }
+        .tag-form-row input:focus, .tag-form-row textarea:focus { border-color: var(--apple-pink); background: rgba(0,0,0,0.35); }
+        .picard-commit-btn { background-color: var(--apple-pink); color: #000; border: none; padding: 12px; font-weight: 700; border-radius: 10px; cursor: pointer; transition: all 0.2s; margin-top: 4px; font-size: 0.9rem; }
+        .picard-commit-btn:hover:not(:disabled) { filter: brightness(1.05); box-shadow: 0 6px 20px var(--pink-glow); }
+        .picard-commit-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .editor-mini-btn { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.04); color: var(--text-main); padding: 6px 12px; font-size: 0.78rem; border-radius: 8px; cursor: pointer; font-weight: 600; transition: all 0.2s; }
+        .editor-mini-btn:hover { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.1); }
+        .drag-fallback-message { grid-column: span 2; border: 1px dashed rgba(255,255,255,0.06); text-align: center; padding: 45px 20px; border-radius: 14px; color: var(--text-muted); display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; }
+        
+        .settings-modal-backdrop { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(3, 1, 2, 0.7); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); z-index: 10000; display: none; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; }
+        .settings-panel-box { width: 95%; max-width: 900px; height: 80vh; max-height: 700px; background: rgba(255, 255, 255, 0.01); border: 1px solid var(--glass-border); border-top: 1px solid var(--glass-highlight); border-left: 1px solid var(--glass-highlight); border-radius: 24px; box-shadow: var(--floating-shadow); display: flex; flex-direction: column; overflow: hidden; }
+        .settings-header-row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.04); padding: 20px 28px; background: rgba(0,0,0,0.15); }
+        .settings-header-row h2 { margin: 0; font-size: 1.3rem; color: var(--text-main); letter-spacing: -0.4px; }
+        
+        .settings-body-wrapper { display: flex; flex: 1; overflow: hidden; }
+        .settings-tab-nav { width: 220px; background: rgba(0, 0, 0, 0.1); border-right: 1px solid rgba(255,255,255,0.04); padding: 20px 10px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+        .settings-tab-btn { background: none; border: none; color: var(--text-muted); padding: 11px 14px; text-align: left; border-radius: 10px; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.15s; border-left: 3px solid transparent; }
+        .settings-tab-btn:hover { background: rgba(255, 255, 255, 0.02); color: var(--text-main); }
+        .settings-tab-btn.active-tab { background: var(--apple-pink-hover); color: var(--apple-pink); border-left: 3px solid var(--apple-pink); }
+        
+        .settings-tab-content-container { flex: 1; padding: 30px; overflow-y: auto; }
+        .settings-pane-view { display: none; flex-direction: column; gap: 20px; }
+        .settings-pane-view.active-pane-view { display: flex; }
+        
+        .settings-category-title { font-size: 1rem; font-weight: 700; color: var(--apple-pink); border-bottom: 1px solid rgba(255,255,255,0.04); padding-bottom: 6px; margin-top: 5px; }
+        .setting-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+        .setting-control-node { display: flex; flex-direction: column; justify-content: center; gap: 6px; background: rgba(255,255,255,0.01); padding: 16px 20px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.02); }
+        .setting-control-node.row-layout { flex-direction: row; justify-content: space-between; align-items: center; }
+        .setting-text-block { flex: 1; padding-right: 12px; }
+        .setting-control-node label { font-size: 0.9rem; color: var(--text-main); font-weight: 600; display: block; }
+        .setting-control-node .desc { font-size: 0.78rem; color: var(--text-muted); line-height: 1.4; opacity: 0.8; }
+        
+        .setting-control-node select, .setting-control-node input[type="text"] { background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.04); color: var(--text-main); padding: 8px 12px; border-radius: 8px; outline: none; width: 100%; font-size: 0.88rem; box-sizing: border-box; }
+        .setting-control-node input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--apple-pink); cursor: pointer; flex-shrink: 0; }
+        .setting-control-node input[type="range"] { accent-color: var(--apple-pink); cursor: pointer; width: 100%; margin-top: 6px; height: 4px; background: rgba(255,255,255,0.06); border-radius: 2px; outline: none; -webkit-appearance: none; }
+
+        #file-loader { display: none; }
+        #pip-canvas { display: none; }
+        #pip-video { position: fixed; bottom: 0; right: 0; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; z-index: -9999; }
+
+        @media (max-width: 900px) {
+            .editorial-hero-grid, .apple-songs-list-grid { grid-template-columns: 1fr; }
+            .picard-workspace-view { grid-template-columns: 1fr; }
+            .settings-body-wrapper { flex-direction: column; }
+            .settings-tab-nav { width: 100%; flex-direction: row; border-right: none; border-bottom: 1px solid rgba(255,255,255,0.04); overflow-x: auto; }
+            .sidebar { transform: translateX(calc(-1 * var(--sidebar-width) - 60px)); }
+            .sidebar-trigger-zone { width: 40px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- FLOATING CONTEXT MENU -->
+    <div id="custom-context-menu" class="custom-context-menu">
+        <div class="context-menu-item" id="ctx-play-now">
+            <span>▶</span> Play Now
+        </div>
+        <div class="context-menu-item" id="ctx-play-next">
+            <span>⏭</span> Play Next
+        </div>
+        <div class="context-menu-item" id="ctx-add-queue">
+            <span>➕</span> Add to Queue
+        </div>
+        <div class="context-menu-divider"></div>
+        <div class="context-menu-title">Add to Playlist</div>
+        <div id="ctx-playlist-container" style="display:flex; flex-direction:column; gap:2px;"></div>
+        <div class="context-menu-item" id="ctx-new-playlist">
+            <span>➕</span> New Playlist...
+        </div>
+        <div class="context-menu-divider"></div>
+        <div class="context-menu-item" id="ctx-edit-meta">
+            <span>🏷️</span> Edit Metadata
+        </div>
+    </div>
+
+    <div class="sidebar-trigger-zone"></div>
+    <div class="sidebar">
+        <div class="apple-logo-area"><span>Music Studio</span></div>
+        <div class="sidebar-search-box">
+            <div class="sidebar-search-container">
+                <span class="sidebar-search-icon">🔍</span>
+                <input type="text" id="sidebar-search-input" placeholder="Search track matrices...">
+            </div>
+        </div>
+        <div class="sidebar-scroll-wrapper">
+            <div class="sidebar-nav-group">
+                <div class="sidebar-section-title">Library</div>
+                <div class="sidebar-item active" id="route-home" onclick="navigateToView('pane-home', this)">
+                    <span class="sidebar-icon">🪐</span> Listen Now
+                </div>
+                <div class="sidebar-item" id="route-editor" onclick="navigateToView('pane-editor', this)">
+                    <span class="sidebar-icon">🏷️</span> Metadata Studio
+                </div>
+            </div>
+            
+            <div class="sidebar-nav-group" style="margin-top: 15px;">
+                <div class="sidebar-section-title" style="display:flex; justify-content:space-between; align-items:center;">
+                    Playlists
+                    <span onclick="createPlaylist()" style="cursor:pointer; font-size:1.1rem; color:var(--text-main);">+</span>
+                </div>
+                <div id="playlist-container"></div>
+            </div>
+        </div>
+        
+        <div class="sidebar-footer-controls">
+            <button class="sidebar-action-btn primary-action" onclick="document.getElementById('file-loader').click()">
+                <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg> Choose Files
+            </button>
+            <div class="sidebar-volume-box">
+                <span>🔈</span>
+                <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="1">
+                <span>🔊</span>
+            </div>
+            <button class="sidebar-action-btn" id="open-settings-btn">
+                <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .43-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.49-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg> Preferences
+            </button>
+        </div>
+    </div>
+
+    <div class="main-window-container content-scroll-pane">
+        <div class="view-section active-pane" id="pane-home">
+            <h1 id="greeting-title">Good Evening</h1>
+            
+            <div class="editorial-hero-grid">
+                <div class="editorial-banner-card" style="background: linear-gradient(135deg, rgba(255, 77, 166, 0.1), rgba(0,0,0,0)), url('data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'100\' height=\'100\'><rect fill=\'%23000\' width=\'100\' height=\'100\'/><circle fill=\'%23ff4da6\' cx=\'50\' cy=\'50\' r=\'20\' opacity=\'0.2\'/></svg>') center/cover;">
+                    <div class="banner-overline">Featured Mix</div>
+                    <div class="banner-headline">Neon Resonance</div>
+                    <div class="banner-paragraph">Curated tracks for deep focus.</div>
+                </div>
+                <div class="editorial-banner-card">
+                    <div class="banner-overline">Local Library</div>
+                    <div class="banner-headline">Recent Additions</div>
+                    <div class="banner-paragraph">Your latest audio drops.</div>
+                </div>
+            </div>
+
+            <div class="section-label-row">
+                <span id="section-title">Listen Now</span>
+                <button class="editor-mini-btn" id="sort-matrix-btn">Sort A-Z</button>
+            </div>
+            
+            <div class="apple-songs-list-grid" id="playlist-matrix">
+                <div class="drag-fallback-message">
+                    <span>No audio structures mapped.</span>
+                    <span style="font-size:0.8rem; opacity:0.6;">Select 'Choose Files' or mount a library folder.</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="view-section" id="pane-editor">
+            <h1>Metadata Studio Pro</h1>
+            <div class="picard-workspace-view">
+                <div class="picard-window-panel">
+                    <div class="picard-panel-header">Library Database</div>
+                    <div class="editor-action-row">
+                        <button class="editor-mini-btn" id="dl-lrc-btn" disabled>Fetch Web LRC</button>
+                    </div>
+                    <div class="picard-table-container">
+                        <table class="picard-native-table">
+                            <thead>
+                                <tr>
+                                    <th>Filename</th><th>Title</th><th>Artist</th><th>Album</th>
+                                </tr>
+                            </thead>
+                            <tbody id="picard-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <div class="picard-window-panel">
+                    <div class="picard-panel-header">
+                        <span>Inspector Node Console</span>
+                        <span id="selected-file-id" style="color: var(--apple-pink)">No Selection</span>
+                    </div>
+                    <div class="tag-form-body">
+                        <div class="tag-form-row">
+                            <label>Track Title Overlay</label>
+                            <input type="text" id="tag-title" placeholder="Awaiting Input..." disabled>
+                        </div>
+                        <div class="tag-grid-two">
+                            <div class="tag-form-row">
+                                <label>Primary Artist Block</label>
+                                <input type="text" id="tag-artist" placeholder="Awaiting Input..." disabled>
+                            </div>
+                            <div class="tag-form-row">
+                                <label>Album Cluster ID</label>
+                                <input type="text" id="tag-album" placeholder="Awaiting Input..." disabled>
+                            </div>
+                        </div>
+                        <div class="tag-grid-two">
+                            <div class="tag-form-row">
+                                <label>Release Year Stamp</label>
+                                <input type="text" id="tag-year" placeholder="YYYY" disabled>
+                            </div>
+                            <div class="tag-form-row">
+                                <label>Genre Classification</label>
+                                <input type="text" id="tag-genre" placeholder="Awaiting Input..." disabled>
+                            </div>
+                        </div>
+                        <div class="tag-form-row">
+                            <label>Synchronized Lyrics Data</label>
+                            <textarea id="tag-lyrics" placeholder="Paste lyrics here (LRC format [00:15.22] supported)..." disabled></textarea>
+                        </div>
+                        <button class="picard-commit-btn" id="save-tags-btn" disabled>Save Tags to Audio File</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="top-system-header">
+        <div class="apple-hud-display">
+            <div style="display:flex; align-items:center;">
+                <button class="hud-btn-secondary" id="fullscreen-btn" title="Toggle Fullscreen" style="margin-right:6px;">
+                    <svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+                </button>
+                <button class="hud-btn-secondary" id="pip-btn" title="Picture in Picture Mode" style="margin-right:10px;">
+                    <svg viewBox="0 0 24 24"><path d="M19 11h-8v6h8v-6zm4 8V4.98C23 3.88 22.1 3 21 3H3c-1.1 3-2 .88-2 1.98V19c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2zm-2 .02H3V4.97h18v14.05z"/></svg>
+                </button>
+            </div>
+            <div class="hud-media-controls">
+                <button class="hud-btn-secondary" id="shuffle-btn" title="Shuffle Mode">
+                    <svg viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
+                </button>
+                <button class="hud-btn-secondary" id="prev-btn"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+                <button id="play-btn"><svg id="play-svg" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+                <button class="hud-btn-secondary" id="next-btn"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+                <button class="hud-btn-secondary" id="repeat-btn" title="Repeat Mode">
+                    <svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
+                </button>
+            </div>
+            
+            <div class="hud-track-centerpiece">
+                <img id="hud-cover" class="hud-cover-art" src="">
+                <div style="flex:1; min-width:0;">
+                    <p class="hud-title-line" id="hud-title">No Audio Loaded</p>
+                    <p class="hud-sub-line" id="hud-album">Engine is idle.</p>
+                </div>
+            </div>
+
+            <div class="hud-media-controls">
+                <!-- ADDED QUEUE BUTTON TO PLAY BAR -->
+                <button class="hud-btn-secondary" id="queue-toggle-btn" title="Toggle Queue Panel">
+                    <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h11v2H4zm14 0v-4h2v4h4v2h-4v4h-2v-4h-4v-2h4z"/></svg>
+                </button>
+                <button class="hud-btn-secondary" id="lyrics-toggle-btn" title="Toggle Lyrics Panel"><svg viewBox="0 0 24 24"><path d="M21 6h-2v9H6v2c0 .55.45 1 1 1h11l4 4V7c0-.55-.45-1-1-1zm-4 6V3c0-.55-.45-1-1-1H3c-.55 0-1 .45-1 1v14l4-4h10c.55 0 1-.45 1-1z"/></svg></button>
+            </div>
+        </div>
+        <div class="hud-progress-wrapper">
+            <span id="time-current">0:00</span>
+            <div class="progress-slider-container">
+                <input type="range" class="hud-progress-timeline" id="seek-slider" min="0" max="100" value="0">
+            </div>
+            <span id="time-total">0:00</span>
+        </div>
+    </div>
+
+    <!-- RIGHT SIDEBAR (LYRICS & QUEUE) -->
+    <div class="right-sidebar" id="lyrics-sidebar">
+        <div class="lyrics-panel-header">
+            <span id="tab-lyrics-btn" class="tab-btn active-tab-head">Lyrics</span>
+            <span id="tab-queue-btn" class="tab-btn">Queue (<span id="queue-count">0</span>)</span>
+        </div>
+        <div class="lyrics-panel-track-info" id="side-lyrics-subtitle">Artist — Title</div>
+        <video id="side-video-player" muted playsinline controls></video>
+        
+        <div class="lyrics-side-scroll" id="side-lyrics-display">
+            <div class="side-lyric-line">No playback active.</div>
+        </div>
+
+        <div class="queue-container" id="side-queue-display">
+            <div style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:20px;">Queue is empty</div>
+        </div>
+    </div>
+
+    <div class="settings-modal-backdrop" id="settings-backdrop">
+        <div class="settings-panel-box">
+            <div class="settings-header-row">
+                <h2>Studio Preferences</h2>
+                <button class="editor-mini-btn" id="close-settings-btn" style="border:none; font-size:1rem;">✕</button>
+            </div>
+            <div class="settings-body-wrapper">
+                <div class="settings-tab-nav">
+                    <button class="settings-tab-btn active-tab" data-target="settings-playback">Playback Engine</button>
+                    <button class="settings-tab-btn" data-target="settings-appearance">Appearance</button>
+                    <button class="settings-tab-btn" data-target="settings-library">Data & Integrations</button>
+                </div>
+                <div class="settings-tab-content-container">
+                    <div id="settings-playback" class="settings-pane-view active-pane-view">
+                        <div class="settings-category-title">Audio Pipeline</div>
+                        <div class="setting-grid">
+                            <div class="setting-control-node row-layout">
+                                <div class="setting-text-block">
+                                    <label>Auto-Advance</label>
+                                    <div class="desc">Play next track automatically.</div>
+                                </div>
+                                <input type="checkbox" id="cfg-auto-advance" checked>
+                            </div>
+                            <div class="setting-control-node">
+                                <div class="setting-text-block">
+                                    <label>Crossfade Duration</label>
+                                    <div class="desc">Blend transitions seamlessly</div>
+                                </div>
+                                <input type="range" id="cfg-crossfade" min="0" max="12" step="1" value="3">
+                            </div>
+                        </div>
+                    </div>
+                    <div id="settings-appearance" class="settings-pane-view">
+                        <div class="settings-category-title">Theming & Colors</div>
+                        <div class="setting-grid">
+                            <div class="setting-control-node">
+                                <label>Studio Theme Protocol</label>
+                                <select id="theme-engine-selector"></select>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="settings-library" class="settings-pane-view">
+                        <div class="settings-category-title">Integrations & Folders</div>
+                        <div class="setting-grid">
+                            <div class="setting-control-node">
+                                <label>Library Watch Folder</label>
+                                <div class="desc" style="margin-bottom:8px;">Scan a local folder directory. Note: LRC downloads default to your browser's folder.</div>
+                                <div style="display:flex; gap:10px; flex-direction: column;">
+                                    <input type="text" id="watch-folder-display" value="No Folder Selected" disabled style="width:100%;">
+                                    <div style="display:flex; gap:10px;">
+                                        <button class="editor-mini-btn" id="select-folder-btn" style="background:var(--apple-pink); color:#000; flex:1; font-weight: 700;">Choose Folder</button>
+                                        <button class="editor-mini-btn" id="reconnect-folder-btn" style="display:none; background:rgba(255,255,255,0.05); color:#fff; flex:1;">🔄 Reconnect Saved Folder</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="setting-control-node row-layout" style="border-color: rgba(255, 77, 77, 0.2); background: rgba(255, 77, 77, 0.02);">
+                                <div class="setting-text-block">
+                                    <label style="color: #ff5555;">Clear Cache & Data</label>
+                                    <div class="desc">Erases saved metadata adjustments and configurations.</div>
+                                </div>
+                                <button class="editor-mini-btn" id="clear-cache-btn" style="background: #ff4444; color: #fff; border:none; padding:8px 14px;">Wipe All Data</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <input type="file" id="file-loader" multiple accept="audio/*,video/mp4,.mp3,.m4a,.aac,.alac,.flac,.wav,.ogg,.opus,.mp4">
+    <audio id="audio-engine"></audio>
+    <canvas id="pip-canvas" width="800" height="800"></canvas>
+    <video id="pip-video" muted playsinline></video>
+
+    <script>
+        // MOUSE TRACKING BACKGROUND
+        document.addEventListener('mousemove', (e) => {
+            document.documentElement.style.setProperty('--mouse-x', `${(e.clientX / window.innerWidth) * 100}%`);
+            document.documentElement.style.setProperty('--mouse-y', `${(e.clientY / window.innerHeight) * 100}%`);
+        });
+
+        // FULLSCREEN LOGIC
+        const fullscreenBtn = document.getElementById('fullscreen-btn');
+        fullscreenBtn.addEventListener('click', () => {
+            const sideVideo = document.getElementById('side-video-player');
+            if (!document.fullscreenElement) {
+                if (sideVideo.style.display !== 'none' && sideVideo.src) {
+                    if (sideVideo.requestFullscreen) {
+                        sideVideo.requestFullscreen().catch(() => document.documentElement.requestFullscreen());
+                    } else if (sideVideo.webkitRequestFullscreen) {
+                        sideVideo.webkitRequestFullscreen();
+                    }
+                } else {
+                    document.documentElement.requestFullscreen().catch(err => console.error("Fullscreen blocked:", err));
+                }
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        });
+
+        document.addEventListener('fullscreenchange', () => {
+            if (document.fullscreenElement) {
+                fullscreenBtn.classList.add('active-mode');
+            } else {
+                fullscreenBtn.classList.remove('active-mode');
+            }
+        });
+
+        // PLAYLIST LOGIC
+        let userPlaylists = {};
+        let activePlaylist = null;
+
+        function createPlaylist() {
+            const pName = prompt("Enter new playlist name:");
+            if (pName && !userPlaylists[pName]) {
+                userPlaylists[pName] = [];
+                renderPlaylistSidebar();
+            }
+        }
+
+        function renderPlaylistSidebar() {
+            const container = document.getElementById('playlist-container');
+            container.innerHTML = '';
+            for (let pName in userPlaylists) {
+                const item = document.createElement('div');
+                item.className = 'sidebar-item';
+                item.innerHTML = `<span class="sidebar-icon">🎵</span> ${pName}`;
+                item.onclick = () => {
+                    document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
+                    item.classList.add('active');
+                    activePlaylist = pName;
+                    
+                    document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active-pane'));
+                    document.getElementById('pane-home').classList.add('active-pane');
+                    const secTitle = document.getElementById('section-title');
+                    if (secTitle) secTitle.textContent = pName;
+                    
+                    renderMatrix(document.getElementById('sidebar-search-input').value);
+                };
+                container.appendChild(item);
+            }
+        }
+
+        let playlist = [];
+        let trackQueue = []; // QUEUE ENGINE STATE
+        let currentIndex = -1;
+        let isPlaying = false;
+        
+        let isShuffle = false;
+        let repeatMode = 0; // 0 = off, 1 = repeat all, 2 = repeat one
+
+        const audio = document.getElementById('audio-engine');
+
+        // Offline Apple Lossless (ALAC) support.
+        // The ALAC decoder and M4A demuxer are embedded below; no CDN or WASM is used.
+        let alacFallbackTrackId = null;
+
+        audio.addEventListener('error', async () => {
+            const track = playlist[currentIndex];
+            if (!track || !/\.(m4a|mp4)$/i.test(track.originalName || track.name || '') ||
+                alacFallbackTrackId === track.id || track.alacConvertedUrl || track.alacDecoding) return;
+
+            track.alacDecoding = true;
+            alacFallbackTrackId = track.id;
+            try {
+                const wavBlob = await decodeALACToWav(track.file);
+                if (playlist[currentIndex]?.id !== track.id) return;
+                track.alacConvertedUrl = URL.createObjectURL(wavBlob);
+                track.url = track.alacConvertedUrl;
+                audio.src = track.url;
+                await audio.play();
+            } catch (err) {
+                console.error('Offline ALAC decode failed:', err);
+                alacFallbackTrackId = null;
+                alert('This M4A file could not be decoded as ALAC. Check the browser console for details.');
+            } finally {
+                track.alacDecoding = false;
+            }
+        });
+
+        const playBtn = document.getElementById('play-btn');
+        const playSvg = document.getElementById('play-svg');
+        const playPath = "M8 5v14l11-7z";
+        const pausePath = "M6 19h4V5H6v14zm8-14v14h4V5h-4z";
+
+        const shuffleBtn = document.getElementById('shuffle-btn');
+        const repeatBtn = document.getElementById('repeat-btn');
+        const lyricsToggleBtn = document.getElementById('lyrics-toggle-btn');
+        const queueToggleBtn = document.getElementById('queue-toggle-btn');
+
+        // QUEUE SYSTEM MANAGEMENT
+        function addToQueue(track) {
+            trackQueue.push(track);
+            renderQueue();
+        }
+
+        function playNextInQueue(track) {
+            trackQueue.unshift(track);
+            renderQueue();
+        }
+
+        function removeFromQueue(index) {
+            trackQueue.splice(index, 1);
+            renderQueue();
+        }
+
+        function clearQueue() {
+            trackQueue = [];
+            renderQueue();
+        }
+
+        function renderQueue() {
+            const container = document.getElementById('side-queue-display');
+            const countLabel = document.getElementById('queue-count');
+            countLabel.textContent = trackQueue.length;
+
+            if (trackQueue.length === 0) {
+                container.innerHTML = `<div style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:20px;">Queue is empty</div>`;
+                return;
+            }
+
+            container.innerHTML = '';
+            trackQueue.forEach((track, idx) => {
+                const item = document.createElement('div');
+                item.className = 'queue-item';
+                item.innerHTML = `
+                    <div class="queue-item-info">
+                        <div class="queue-item-title">${track.title}</div>
+                        <div class="queue-item-artist">${track.artist}</div>
+                    </div>
+                    <span class="queue-item-remove" title="Remove from queue">✕</span>
+                `;
+                item.querySelector('.queue-item-remove').onclick = (e) => {
+                    e.stopPropagation();
+                    removeFromQueue(idx);
+                };
+                item.onclick = () => {
+                    removeFromQueue(idx);
+                    const indexInPlaylist = playlist.indexOf(track);
+                    if (indexInPlaylist !== -1) {
+                        fireTrackSelection(indexInPlaylist);
+                    }
+                };
+                container.appendChild(item);
+            });
+
+            const clearBtn = document.createElement('button');
+            clearBtn.className = 'clear-queue-btn';
+            clearBtn.textContent = 'Clear Queue';
+            clearBtn.onclick = clearQueue;
+            container.appendChild(clearBtn);
+        }
+
+        // SIDEBAR TAB SWITCHING (LYRICS / QUEUE)
+        const tabLyricsBtn = document.getElementById('tab-lyrics-btn');
+        const tabQueueBtn = document.getElementById('tab-queue-btn');
+        const lyricsDisplay = document.getElementById('side-lyrics-display');
+        const queueDisplay = document.getElementById('side-queue-display');
+
+        tabLyricsBtn.addEventListener('click', () => {
+            tabLyricsBtn.classList.add('active-tab-head');
+            tabQueueBtn.classList.remove('active-tab-head');
+            lyricsDisplay.style.display = 'flex';
+            queueDisplay.style.display = 'none';
+        });
+
+        tabQueueBtn.addEventListener('click', () => {
+            tabQueueBtn.classList.add('active-tab-head');
+            tabLyricsBtn.classList.remove('active-tab-head');
+            lyricsDisplay.style.display = 'none';
+            queueDisplay.style.display = 'flex';
+        });
+
+        // QUEUE BUTTON TOGGLE EVENT FOR PLAY BAR
+        queueToggleBtn.addEventListener('click', () => {
+            const isSidebarOpen = document.body.classList.contains('is-playing-song');
+            const isQueueTabActive = tabQueueBtn.classList.contains('active-tab-head');
+
+            if (!isSidebarOpen) {
+                document.body.classList.add('is-playing-song');
+                tabQueueBtn.click();
+            } else if (isQueueTabActive) {
+                document.body.classList.remove('is-playing-song');
+            } else {
+                tabQueueBtn.click();
+            }
+        });
+
+        // CUSTOM CONTEXT MENU LOGIC
+        const customCtxMenu = document.getElementById('custom-context-menu');
+        let ctxTargetTrack = null;
+        let ctxTargetIndex = -1;
+
+        function showContextMenu(e, track, index) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            ctxTargetTrack = track;
+            ctxTargetIndex = index;
+
+            const ctxContainer = document.getElementById('ctx-playlist-container');
+            ctxContainer.innerHTML = '';
+
+            const playlistKeys = Object.keys(userPlaylists);
+            if (playlistKeys.length === 0) {
+                const emptyItem = document.createElement('div');
+                emptyItem.className = 'context-menu-item';
+                emptyItem.style.opacity = '0.5';
+                emptyItem.style.cursor = 'default';
+                emptyItem.innerHTML = '<span>🚫</span> No Playlists Yet';
+                ctxContainer.appendChild(emptyItem);
+            } else {
+                playlistKeys.forEach(pName => {
+                    const item = document.createElement('div');
+                    item.className = 'context-menu-item';
+                    item.innerHTML = `<span>🎵</span> ${pName}`;
+                    item.onclick = () => {
+                        if (!userPlaylists[pName].includes(track)) {
+                            userPlaylists[pName].push(track);
+                        }
+                        hideContextMenu();
+                    };
+                    ctxContainer.appendChild(item);
+                });
+            }
+
+            customCtxMenu.classList.add('active');
+
+            let x = e.clientX;
+            let y = e.clientY;
+            const rect = customCtxMenu.getBoundingClientRect();
+
+            if (x + rect.width > window.innerWidth) x = window.innerWidth - rect.width - 12;
+            if (y + rect.height > window.innerHeight) y = window.innerHeight - rect.height - 12;
+
+            customCtxMenu.style.left = `${x}px`;
+            customCtxMenu.style.top = `${y}px`;
+        }
+
+        function hideContextMenu() {
+            if (customCtxMenu) customCtxMenu.classList.remove('active');
+        }
+
+        document.addEventListener('click', hideContextMenu);
+        document.addEventListener('scroll', hideContextMenu, true);
+        window.addEventListener('resize', hideContextMenu);
+
+        document.getElementById('ctx-play-now').addEventListener('click', () => {
+            if (ctxTargetIndex !== -1) fireTrackSelection(ctxTargetIndex);
+            hideContextMenu();
+        });
+
+        document.getElementById('ctx-play-next').addEventListener('click', () => {
+            if (ctxTargetTrack) playNextInQueue(ctxTargetTrack);
+            hideContextMenu();
+        });
+
+        document.getElementById('ctx-add-queue').addEventListener('click', () => {
+            if (ctxTargetTrack) addToQueue(ctxTargetTrack);
+            hideContextMenu();
+        });
+
+        document.getElementById('ctx-new-playlist').addEventListener('click', () => {
+            if (ctxTargetTrack) {
+                const pName = prompt(`Create new playlist and add "${ctxTargetTrack.title}":`);
+                if (pName && pName.trim()) {
+                    const trimmed = pName.trim();
+                    if (!userPlaylists[trimmed]) userPlaylists[trimmed] = [];
+                    userPlaylists[trimmed].push(ctxTargetTrack);
+                    renderPlaylistSidebar();
+                }
+            }
+            hideContextMenu();
+        });
+
+        document.getElementById('ctx-edit-meta').addEventListener('click', () => {
+            if (ctxTargetIndex !== -1) {
+                navigateToView('pane-editor', document.getElementById('route-editor'));
+                loadTrackIntoEditor(ctxTargetIndex);
+            }
+            hideContextMenu();
+        });
+
+        // SYNC MP4 WITH MAIN AUDIO ENGINE
+        const sideVideoSync = document.getElementById('side-video-player');
+
+        sideVideoSync.addEventListener('dblclick', () => {
+            if (!document.fullscreenElement) {
+                if (sideVideoSync.requestFullscreen) sideVideoSync.requestFullscreen();
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+            }
+        });
+
+        audio.addEventListener('play', () => {
+            if (sideVideoSync.src) sideVideoSync.play();
+        });
+
+        audio.addEventListener('pause', () => {
+            if (sideVideoSync.src) sideVideoSync.pause();
+        });
+
+        audio.addEventListener('seeked', () => {
+            if (sideVideoSync.src) sideVideoSync.currentTime = audio.currentTime;
+        });
+
+        shuffleBtn.addEventListener('click', () => {
+            isShuffle = !isShuffle;
+            if(isShuffle) shuffleBtn.classList.add('active-mode');
+            else shuffleBtn.classList.remove('active-mode');
+        });
+
+        repeatBtn.addEventListener('click', () => {
+            repeatMode = (repeatMode + 1) % 3;
+            if (repeatMode === 0) {
+                repeatBtn.classList.remove('active-mode');
+                repeatBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>';
+            } else if (repeatMode === 1) {
+                repeatBtn.classList.add('active-mode');
+                repeatBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>';
+            } else {
+                repeatBtn.classList.add('active-mode');
+                repeatBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M13 15V9h-1l-2 1v1h1.5v4H13zm-6-8h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>';
+            }
+        });
+
+        lyricsToggleBtn.addEventListener('click', () => {
+            const isSidebarOpen = document.body.classList.contains('is-playing-song');
+            const isLyricsTabActive = tabLyricsBtn.classList.contains('active-tab-head');
+
+            if (!isSidebarOpen) {
+                document.body.classList.add('is-playing-song');
+                tabLyricsBtn.click();
+            } else if (isLyricsTabActive) {
+                document.body.classList.remove('is-playing-song');
+            } else {
+                tabLyricsBtn.click();
+            }
+        });
+
+        // DYNAMIC PIP CANVAS & MEDIA SESSION
+        const pipBtn = document.getElementById('pip-btn');
+        const pipCanvas = document.getElementById('pip-canvas');
+        const pipCtx = pipCanvas.getContext('2d');
+        const pipVideo = document.getElementById('pip-video');
+        let pipActive = false;
+        let activeCoverImageObj = new Image();
+
+        pipCtx.fillStyle = '#070405';
+        pipCtx.fillRect(0, 0, 800, 800);
+        pipVideo.srcObject = pipCanvas.captureStream(30);
+
+        pipVideo.addEventListener('enterpictureinpicture', () => {
+            pipActive = true;
+            pipBtn.classList.add('active-mode');
+            drawPiPFrame();
+        });
+
+        pipVideo.addEventListener('leavepictureinpicture', () => {
+            pipActive = false;
+            pipBtn.classList.remove('active-mode');
+        });
+
+        sideVideoSync.addEventListener('enterpictureinpicture', () => {
+            pipBtn.classList.add('active-mode');
+        });
+
+        sideVideoSync.addEventListener('leavepictureinpicture', () => {
+            pipBtn.classList.remove('active-mode');
+        });
+
+        pipBtn.addEventListener('click', async () => {
+            if (document.pictureInPictureElement) { 
+                await document.exitPictureInPicture(); 
+                return; 
+            }
+
+            if (sideVideoSync.style.display !== 'none' && sideVideoSync.src) {
+                try {
+                    await sideVideoSync.requestPictureInPicture();
+                    return;
+                } catch (err) {
+                    console.warn("Direct video PiP failed, falling back to canvas:", err);
+                }
+            }
+
+            if (playlist.length === 0) { 
+                alert("Please load and play a song first!"); 
+                return; 
+            }
+
+            try {
+                await pipVideo.play().catch(e => console.warn(e));
+                await pipVideo.requestPictureInPicture();
+            } catch (err) { 
+                console.error("PiP failed: ", err);
+                alert("Picture-in-Picture was blocked by your browser.");
+            }
+        });
+
+        function drawPiPFrame() {
+            if (!pipActive) return;
+            const track = playlist[currentIndex] || {};
+            
+            pipCtx.fillStyle = currentTheme.wb || '#070405';
+            pipCtx.fillRect(0, 0, 800, 800);
+            
+            pipCtx.textAlign = 'center';
+            pipCtx.textBaseline = 'middle';
+            
+            let currentLyricText = "♪ ... ♪";
+            if (track.parsedLyrics && track.parsedLyrics.length > 0) {
+                let activeIdx = -1;
+                for (let i = 0; i < track.parsedLyrics.length; i++) {
+                    if (track.parsedLyrics[i].time <= audio.currentTime) {
+                        activeIdx = i;
+                    } else {
+                        break;
+                    }
+                }
+                if (activeIdx !== -1) {
+                    currentLyricText = track.parsedLyrics[activeIdx].text;
+                }
+            } else if (track.lyrics) {
+                currentLyricText = track.lyrics.split('\n')[0] || track.title;
+            }
+
+            pipCtx.fillStyle = currentTheme.p || '#ff4da6';
+            pipCtx.font = 'bold 38px -apple-system, sans-serif';
+            wrapCanvasText(pipCtx, currentLyricText, 400, 320, 720, 52);
+
+            if (track.coverArt && activeCoverImageObj.src !== track.coverArt) {
+                activeCoverImageObj.src = track.coverArt;
+            }
+
+            if (track.coverArt && activeCoverImageObj.complete) {
+                pipCtx.drawImage(activeCoverImageObj, 40, 640, 100, 100);
+            } else { 
+                pipCtx.fillStyle = '#282828'; 
+                pipCtx.fillRect(40, 640, 100, 100); 
+            }
+            
+            pipCtx.textAlign = 'left'; 
+            pipCtx.textBaseline = 'top'; 
+            pipCtx.fillStyle = '#ffffff';
+            pipCtx.font = 'bold 28px -apple-system, sans-serif'; 
+            pipCtx.fillText(truncateCanvasText(pipCtx, track.title || "Unknown Title", 340), 160, 650);
+            pipCtx.fillStyle = '#94858b'; 
+            pipCtx.font = '600 22px -apple-system, sans-serif'; 
+            pipCtx.fillText(truncateCanvasText(pipCtx, track.artist || "Unknown Artist", 340), 160, 695);
+            
+            pipCtx.textAlign = 'right';
+            pipCtx.fillStyle = '#ffffff';
+            pipCtx.font = 'bold 28px -apple-system, sans-serif';
+            const stateSymbol = isPlaying ? "⏸" : "▶";
+            pipCtx.fillText(`⏪ 10s   ${stateSymbol}   ⏩ 10s`, 760, 675);
+
+            const progress = (isNaN(audio.duration) || audio.duration === 0) ? 0 : (audio.currentTime / audio.duration);
+            pipCtx.fillStyle = 'rgba(255,255,255,0.1)'; 
+            pipCtx.fillRect(0, 788, 800, 12);
+            if (progress > 0) { 
+                pipCtx.fillStyle = currentTheme.p || '#ff4da6'; 
+                pipCtx.fillRect(0, 788, 800 * progress, 12); 
+            }
+            
+            requestAnimationFrame(drawPiPFrame);
+        }
+
+        function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+            const words = text.split(' ');
+            let line = '';
+            let lines = [];
+            for(let n = 0; n < words.length; n++) {
+                let testLine = line + words[n] + ' ';
+                let metrics = ctx.measureText(testLine);
+                if (metrics.width > maxWidth && n > 0) {
+                    lines.push(line);
+                    line = words[n] + ' ';
+                } else {
+                    line = testLine;
+                }
+            }
+            lines.push(line);
+            let startY = y - ((lines.length - 1) * lineHeight) / 2;
+            for (let k = 0; k < lines.length; k++) {
+                ctx.fillText(lines[k].trim(), x, startY + (k * lineHeight));
+            }
+        }
+
+        function truncateCanvasText(ctx, text, maxWidth) {
+            if (ctx.measureText(text).width <= maxWidth) return text;
+            while (ctx.measureText(text + '...').width > maxWidth && text.length > 0) {
+                text = text.substr(0, text.length - 1);
+            }
+            return text + '...';
+        }
+
+        function setupMediaSessionControls(track) {
+            if (!('mediaSession' in navigator)) return;
+
+            navigator.mediaSession.metadata = new MediaMetadata({
+                title: track.title,
+                artist: track.artist,
+                album: track.album,
+                artwork: track.coverArt ? [{ src: track.coverArt, sizes: '512x512', type: 'image/png' }] : []
+            });
+
+            navigator.mediaSession.setActionHandler('play', () => {
+                audio.play();
+                isPlaying = true;
+                playSvg.querySelector('path').setAttribute('d', pausePath);
+            });
+
+            navigator.mediaSession.setActionHandler('pause', () => {
+                audio.pause();
+                isPlaying = false;
+                playSvg.querySelector('path').setAttribute('d', playPath);
+            });
+
+            navigator.mediaSession.setActionHandler('seekbackward', (details) => {
+                const skipTime = details.seekOffset || 10;
+                audio.currentTime = Math.max(audio.currentTime - skipTime, 0);
+            });
+
+            navigator.mediaSession.setActionHandler('seekforward', (details) => {
+                const skipTime = details.seekOffset || 10;
+                audio.currentTime = Math.min(audio.currentTime + skipTime, audio.duration || 0);
+            });
+
+            navigator.mediaSession.setActionHandler('previoustrack', () => {
+                if (audio.currentTime > 3) audio.currentTime = 0;
+                else { currentIndex = (currentIndex - 1 + playlist.length) % playlist.length; fireTrackSelection(currentIndex); }
+            });
+
+            navigator.mediaSession.setActionHandler('nexttrack', () => manageTrackSkipping(true));
+        }
+
+        function navigateToView(viewId, navElement) {
+            document.querySelectorAll('.view-section').forEach(view => view.classList.remove('active-pane'));
+            document.getElementById(viewId).classList.add('active-pane');
+            if(navElement) {
+                document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
+                navElement.classList.add('active');
+            }
+            if(viewId === 'pane-home' && navElement && navElement.id === 'route-home') {
+                 activePlaylist = null;
+                 const secTitle = document.getElementById('section-title');
+                 if (secTitle) secTitle.textContent = 'Listen Now';
+                 renderMatrix(document.getElementById('sidebar-search-input').value);
+            }
+        }
+
+        const settingsBackdrop = document.getElementById('settings-backdrop');
+        document.getElementById('open-settings-btn').addEventListener('click', () => { settingsBackdrop.style.display = 'flex'; });
+        document.getElementById('close-settings-btn').addEventListener('click', () => { settingsBackdrop.style.display = 'none'; });
+        settingsBackdrop.addEventListener('click', (e) => { if(e.target === settingsBackdrop) settingsBackdrop.style.display = 'none'; });
+
+        document.querySelectorAll('.settings-tab-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.settings-tab-btn').forEach(b => b.classList.remove('active-tab'));
+                document.querySelectorAll('.settings-pane-view').forEach(p => p.classList.remove('active-pane-view'));
+                e.target.classList.add('active-tab');
+                document.getElementById(e.target.dataset.target).classList.add('active-pane-view');
+            });
+        });
+
+        let globalDirHandle = null;
+        let savedHandleReference = null;
+        
+        function getCachedMetadata(originalName) {
+            try { const db = JSON.parse(localStorage.getItem('metaStudioTags') || '{}'); return db[originalName] || null; } catch(e) { return null; }
+        }
+        function saveMetadata(track) {
+            try { 
+                const db = JSON.parse(localStorage.getItem('metaStudioTags') || '{}'); 
+                db[track.originalName] = { title: track.title, artist: track.artist, album: track.album, year: track.year, genre: track.genre, lyrics: track.lyrics, syncedLyrics: track.syncedLyrics }; 
+                localStorage.setItem('metaStudioTags', JSON.stringify(db)); 
+            } catch(e) { console.error(e); }
+        }
+        
+        document.getElementById('clear-cache-btn').addEventListener('click', () => {
+            if(confirm("Erase all metadata cache?")) { localStorage.clear(); openIDB().then(db => { const tx = db.transaction('handles', 'readwrite'); tx.objectStore('handles').clear(); tx.oncomplete = () => window.location.reload(); }).catch(() => window.location.reload()); }
+        });
+
+        function openIDB() {
+            return new Promise((resolve, reject) => {
+                if(!window.indexedDB) return reject("IDB fail");
+                const req = indexedDB.open('MetaStudioDB', 1);
+                req.onupgradeneeded = (e) => e.target.result.createObjectStore('handles');
+                req.onsuccess = (e) => resolve(e.target.result);
+                req.onerror = () => reject('IDB Error');
+            });
+        }
+        async function saveHandleToIDB(handle) { try { const db = await openIDB(); db.transaction('handles', 'readwrite').objectStore('handles').put(handle, 'watchFolder'); } catch(e) {} }
+        async function getHandleFromIDB() { try { const db = await openIDB(); return new Promise((resolve) => { const req = db.transaction('handles').objectStore('handles').get('watchFolder'); req.onsuccess = () => resolve(req.result); req.onerror = () => resolve(null); }); } catch(e) { return null; } }
+
+        // EXPANDED THEME LIBRARY
+        let currentTheme = { p: '#ff4da6', ph: 'rgba(255,77,166,0.15)', gs: '#ff75bd', ge: '#ff0077', pb: 'rgba(255,0,119,0.35)', pg: 'rgba(255,0,119,0.2)', wb: '#070405', db: 'rgba(12,7,10,0.08)' };
+
+        const themeLibrary = {
+            "Meta Pink": { p: '#ff4da6', ph: 'rgba(255,77,166,0.15)', gs: '#ff75bd', ge: '#ff0077', pb: 'rgba(255,0,119,0.35)', pg: 'rgba(255,0,119,0.2)', wb: '#070405', db: 'rgba(12,7,10,0.08)' },
+            "Midnight Blue": { p: '#4da6ff', ph: 'rgba(77,166,255,0.15)', gs: '#75bdff', ge: '#0077ff', pb: 'rgba(0,119,255,0.35)', pg: 'rgba(0,119,255,0.2)', wb: '#040507', db: 'rgba(7,10,12,0.08)' },
+            "Cyber Lime": { p: '#a6ff00', ph: 'rgba(166,255,0,0.15)', gs: '#c4ff4d', ge: '#77cc00', pb: 'rgba(166,255,0,0.35)', pg: 'rgba(166,255,0,0.2)', wb: '#050704', db: 'rgba(8,12,7,0.08)' },
+            "Electric Violet": { p: '#9933ff', ph: 'rgba(153,51,255,0.15)', gs: '#b870ff', ge: '#7700ff', pb: 'rgba(153,51,255,0.35)', pg: 'rgba(153,51,255,0.2)', wb: '#060408', db: 'rgba(9,7,12,0.08)' },
+            "Sunset Amber": { p: '#ff9900', ph: 'rgba(255,153,0,0.15)', gs: '#ffb84d', ge: '#ff6600', pb: 'rgba(255,153,0,0.35)', pg: 'rgba(255,153,0,0.2)', wb: '#080604', db: 'rgba(12,9,7,0.08)' },
+            "Emerald Wave": { p: '#00ffa3', ph: 'rgba(0,255,163,0.15)', gs: '#4dffc4', ge: '#00cc82', pb: 'rgba(0,255,163,0.35)', pg: 'rgba(0,255,163,0.2)', wb: '#040806', db: 'rgba(7,12,9,0.08)' },
+            "Crimson Pulse": { p: '#ff2a4b', ph: 'rgba(255,42,75,0.15)', gs: '#ff667d', ge: '#cc0022', pb: 'rgba(255,42,75,0.35)', pg: 'rgba(255,42,75,0.2)', wb: '#080405', db: 'rgba(12,7,8,0.08)' },
+            "Vaporwave Teal": { p: '#00f5d4', ph: 'rgba(0,245,212,0.15)', gs: '#5cffea', ge: '#00bbf9', pb: 'rgba(0,245,212,0.35)', pg: 'rgba(0,245,212,0.2)', wb: '#040708', db: 'rgba(7,11,12,0.08)' }
+        };
+
+        window.addEventListener('load', async () => {
+            const themeSel = document.getElementById('theme-engine-selector');
+            Object.keys(themeLibrary).forEach(t => { const opt = document.createElement('option'); opt.value = t; opt.innerText = t; themeSel.appendChild(opt); });
+            themeSel.addEventListener('change', (e) => {
+                currentTheme = themeLibrary[e.target.value];
+                document.documentElement.style.setProperty('--apple-pink', currentTheme.p); 
+                document.documentElement.style.setProperty('--apple-pink-hover', currentTheme.ph);
+                document.documentElement.style.setProperty('--pink-gradient-start', currentTheme.gs); 
+                document.documentElement.style.setProperty('--pink-gradient-end', currentTheme.ge);
+                document.documentElement.style.setProperty('--pink-border', currentTheme.pb); 
+                document.documentElement.style.setProperty('--pink-glow', currentTheme.pg);
+                document.documentElement.style.setProperty('--apple-window-bg', currentTheme.wb); 
+                document.documentElement.style.setProperty('--apple-dark-bg', currentTheme.db);
+            });
+
+            const reconnectFolderBtn = document.getElementById('reconnect-folder-btn');
+            const watchFolderDisplay = document.getElementById('watch-folder-display');
+            try {
+                const savedHandle = await getHandleFromIDB();
+                if (savedHandle) {
+                    savedHandleReference = savedHandle;
+                    watchFolderDisplay.value = `[Saved] /${savedHandle.name} (Requires Permission)`;
+                    const autoConnect = async () => {
+                        document.removeEventListener('click', autoConnect);
+                        try {
+                            const permission = await savedHandle.requestPermission({ mode: 'read' });
+                            if (permission === 'granted') {
+                                globalDirHandle = savedHandle;
+                                watchFolderDisplay.value = `[Connected] /${savedHandle.name}`;
+                                scanDirectory(savedHandle);
+                            }
+                        } catch(err) {}
+                    };
+                    document.addEventListener('click', autoConnect);
+                    reconnectFolderBtn.style.display = 'inline-block';
+                }
+            } catch (e) {}
+
+            reconnectFolderBtn.addEventListener('click', async () => {
+                if (!savedHandleReference) return;
+                try {
+                    const permission = await savedHandleReference.requestPermission({ mode: 'read' });
+                    if (permission === 'granted') {
+                        globalDirHandle = savedHandleReference; watchFolderDisplay.value = `[Connected] /${savedHandleReference.name}`;
+                        reconnectFolderBtn.style.display = 'none'; scanDirectory(savedHandleReference);
+                    }
+                } catch(err) {}
+            });
+        });
+
+        document.getElementById('select-folder-btn').addEventListener('click', async () => {
+            // Android WebView does not expose the Chromium Directory Picker API.
+            // Fall back to Android's native document picker, which supports multi-select.
+            if (!window.showDirectoryPicker) {
+                const picker = document.getElementById('file-loader');
+                picker.value = '';
+                picker.click();
+                return;
+            }
+            try {
+                const dirHandle = await window.showDirectoryPicker({ mode: 'read' });
+                globalDirHandle = dirHandle; savedHandleReference = dirHandle; await saveHandleToIDB(dirHandle);
+                document.getElementById('watch-folder-display').value = `[Connected] /${dirHandle.name}`;
+                document.getElementById('reconnect-folder-btn').style.display = 'none'; scanDirectory(dirHandle);
+            } catch (e) {}
+        });
+
+        async function scanDirectory(dirHandle) {
+            const playlistMatrix = document.getElementById('playlist-matrix');
+            playlistMatrix.innerHTML = `<div class="drag-fallback-message"><span>Scanning folder '${dirHandle.name}'...</span></div>`;
+            settingsBackdrop.style.display = 'none';
+            playlist = []; const lrcMap = new Map(); const audioHandles = [];
+            try {
+                for await (const entry of dirHandle.values()) {
+                    if (entry.kind === 'file') {
+                        if (entry.name.toLowerCase().endsWith('.lrc')) lrcMap.set(entry.name.replace(/\.[^/.]+$/, ""), entry);
+                        else if (/\.(mp3|m4a|wav|flac|aac|ogg|mp4)$/i.test(entry.name)) audioHandles.push(entry);
+                    }
+                }
+                for (const handle of audioHandles) {
+                    const file = await handle.getFile(); const baseName = file.name.replace(/\.[^/.]+$/, "");
+                    let lrcText = null; if (lrcMap.has(baseName)) { const lrcFile = await lrcMap.get(baseName).getFile(); lrcText = await lrcFile.text(); }
+                    await processFile(file, lrcText);
+                }
+            } catch (e) {}
+        }
+
+        document.getElementById('file-loader').addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files);
+            document.getElementById('playlist-matrix').innerHTML = `<div class="drag-fallback-message"><span>Processing ${files.length} files...</span></div>`;
+            for (const file of files) await processFile(file, null);
+        });
+
+        // Built-in offline MP3 ID3 metadata reader (ID3v2.2/2.3/2.4 + ID3v1).
+        function readOfflineMP3Tags(bytes) {
+            const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+            const result = {};
+            const latin = new TextDecoder('iso-8859-1');
+            const readText = (frame) => {
+                if (!frame || frame.length < 1) return '';
+                const enc = frame[0], body = frame.subarray(1);
+                try {
+                    if (enc === 0) return latin.decode(body).replace(/\0+$/g, '').trim();
+                    if (enc === 3) return new TextDecoder('utf-8').decode(body).replace(/\0+$/g, '').trim();
+                    if (enc === 1 || enc === 2) {
+                        let b = body, little = enc === 1;
+                        if (enc === 1 && b.length >= 2) {
+                            if (b[0] === 0xFE && b[1] === 0xFF) { little = false; b = b.subarray(2); }
+                            else if (b[0] === 0xFF && b[1] === 0xFE) { little = true; b = b.subarray(2); }
+                        }
+                        return new TextDecoder(little ? 'utf-16le' : 'utf-16be').decode(b).replace(/\0+$/g, '').trim();
+                    }
+                } catch (_) {}
+                return '';
+            };
+            const ss = (a, i) => ((a[i]&127)<<21)|((a[i+1]&127)<<14)|((a[i+2]&127)<<7)|(a[i+3]&127);
+            if (data.length >= 10 && data[0]===73 && data[1]===68 && data[2]===51) {
+                const ver=data[3], flags=data[5]; let pos=10;
+                const end=Math.min(data.length, 10+ss(data,6));
+                if ((flags&0x40) && pos+4<=end) {
+                    const ext=ver===4 ? ss(data,pos) : ((data[pos]<<24)|(data[pos+1]<<16)|(data[pos+2]<<8)|data[pos+3]);
+                    pos += Math.max(4, ext);
+                }
+                const keys={TIT2:'title',TT2:'title',TPE1:'artist',TP1:'artist',TALB:'album',TAL:'album',TYER:'year',TYE:'year',TDRC:'year',TCON:'genre',TCO:'genre',USLT:'lyrics',ULT:'lyrics'};
+                while(pos+(ver===2?6:10)<=end) {
+                    const idLen=ver===2?3:4, id=String.fromCharCode(...data.subarray(pos,pos+idLen));
+                    if (!id.trim() || id[0]==='\0') break;
+                    const size=ver===2 ? ((data[pos+3]<<16)|(data[pos+4]<<8)|data[pos+5]) : ver===4 ? ss(data,pos+4) : ((data[pos+4]*0x1000000)+(data[pos+5]<<16)+(data[pos+6]<<8)+data[pos+7]);
+                    const head=ver===2?6:10;
+                    if (!size || pos+head+size>end) break;
+                    const frame=data.subarray(pos+head,pos+head+size), key=keys[id];
+                    if (key && !result[key]) {
+                        if (id[0]==='T') result[key]=readText(frame);
+                        else {
+                            const enc=frame[0]; let i=1;
+                            if (enc===1 || enc===2) { while(i+1<frame.length && (frame[i] || frame[i+1])) i+=2; i+=2; }
+                            else { while(i<frame.length && frame[i]) i++; i++; }
+                            result[key]=readText(new Uint8Array([enc,...frame.subarray(i)]));
+                        }
+                    }
+                    if ((id==='APIC' || id==='PIC') && !result.coverArt) {
+                        try {
+                            const enc=frame[0]; let i=1, mime='image/jpeg';
+                            if(id==='PIC') { const fmt=String.fromCharCode(...frame.subarray(i,i+3)); i+=3; if(fmt==='PNG') mime='image/png'; }
+                            else { let j=i; while(j<frame.length && frame[j]) j++; mime=new TextDecoder().decode(frame.subarray(i,j)) || mime; i=j+1; }
+                            i++; // picture type
+                            if(enc===1 || enc===2) { while(i+1<frame.length && (frame[i] || frame[i+1])) i+=2; i+=2; }
+                            else { while(i<frame.length && frame[i]) i++; i++; }
+                            const img=frame.slice(i); if(img.length) result.coverArt=URL.createObjectURL(new Blob([img],{type:mime}));
+                        } catch (_) {}
+                    }
+                    pos += head+size;
+                }
+            }
+            if (data.length>=128 && String.fromCharCode(...data.subarray(data.length-128,data.length-125))==='TAG') {
+                const base=data.length-128, field=(a,b)=>latin.decode(data.subarray(base+a,base+b)).replace(/\0/g,'').trim();
+                result.title ||= field(3,33); result.artist ||= field(33,63); result.album ||= field(63,93); result.year ||= field(93,97);
+            }
+            return result;
+        }
+
+        async function processFile(file, externalLrc) {
+            const baseName = file.name.replace(/\.[^/.]+$/, "");
+            let trackObj = {
+                id: Date.now() + Math.random(), name: file.name, originalName: file.name, file: file, url: URL.createObjectURL(file),
+                title: baseName, artist: "Unknown Artist", album: "Unknown Album", year: "", genre: "", lyrics: "", syncedLyrics: null, coverArt: null
+            };
+            if (window.jsmediatags) {
+                try {
+                    const tagsData = await new Promise((resolve) => {
+                        window.jsmediatags.read(file, {
+                            onSuccess: (result) => {
+                                const tags = result.tags || {};
+                                let rawTitle = (tags.title && typeof tags.title === 'string') ? tags.title.trim() : "";
+                                let rawArtist = (tags.artist && typeof tags.artist === 'string') ? tags.artist.trim() : "";
+                                let rawAlbum = (tags.album && typeof tags.album === 'string') ? tags.album.trim() : "";
+                                let rawYear = (tags.year && typeof tags.year === 'string') ? tags.year.trim() : ((tags.year && typeof tags.year === 'number') ? String(tags.year) : "");
+                                let rawGenre = (tags.genre && typeof tags.genre === 'string') ? tags.genre.trim() : "";
+                                let parsedLyrics = "";
+                                if (tags.lyrics && typeof tags.lyrics.lyrics === 'string') parsedLyrics = tags.lyrics.lyrics;
+                                else if (tags.USLT && typeof tags.USLT.lyrics === 'string') parsedLyrics = tags.USLT.lyrics;
+                                let synced = /\[\d{2}:\d{2}\.\d{2,3}\]/.test(parsedLyrics) ? parsedLyrics : null;
+                                let coverImage = null;
+                                if (tags.picture) {
+                                    try {
+                                        let pic = Array.isArray(tags.picture) ? tags.picture[0] : tags.picture;
+                                        if (pic && pic.data) {
+                                            const byteArray = new Uint8Array(pic.data);
+                                            const blob = new Blob([byteArray], { type: pic.format || 'image/jpeg' });
+                                            coverImage = URL.createObjectURL(blob);
+                                        }
+                                    } catch(err) {}
+                                }
+                                resolve({ title: rawTitle, artist: rawArtist, album: rawAlbum, year: rawYear, genre: rawGenre, lyrics: parsedLyrics, syncedLyrics: synced, coverArt: coverImage });
+                            },
+                            onError: () => resolve(null)
+                        });
+                    });
+                    if (tagsData) {
+                        trackObj.title = tagsData.title || trackObj.title; trackObj.artist = tagsData.artist || trackObj.artist;
+                        trackObj.album = tagsData.album || trackObj.album; trackObj.year = tagsData.year || trackObj.year;
+                        trackObj.genre = tagsData.genre || trackObj.genre; trackObj.lyrics = tagsData.lyrics || trackObj.lyrics;
+                        trackObj.syncedLyrics = tagsData.syncedLyrics || trackObj.syncedLyrics; trackObj.coverArt = tagsData.coverArt || trackObj.coverArt;
+                    }
+                } catch(e) {}
+            }
+            // Read MP3 tags locally so metadata works fully offline, even without jsmediatags.
+            if (/\.mp3$/i.test(file.name)) {
+                try {
+                    const mp3Tags = readOfflineMP3Tags(new Uint8Array(await file.arrayBuffer()));
+                    trackObj.title = mp3Tags.title || trackObj.title;
+                    trackObj.artist = mp3Tags.artist || trackObj.artist;
+                    trackObj.album = mp3Tags.album || trackObj.album;
+                    trackObj.year = mp3Tags.year || trackObj.year;
+                    trackObj.genre = mp3Tags.genre || trackObj.genre;
+                    trackObj.lyrics = mp3Tags.lyrics || trackObj.lyrics;
+                    if (mp3Tags.lyrics && /\[\d{2}:\d{2}(?:\.\d{1,3})?\]/.test(mp3Tags.lyrics)) trackObj.syncedLyrics = mp3Tags.lyrics;
+                    trackObj.coverArt = mp3Tags.coverArt || trackObj.coverArt;
+                } catch (e) { console.warn('Local MP3 metadata read failed:', e); }
+            }
+            // Read M4A/ALAC tags locally; no external metadata library is needed.
+            if (/\.(m4a|mp4)$/i.test(file.name)) {
+                try {
+                    const localMeta = parseMeta(new Uint8Array(await file.arrayBuffer()));
+                    const tags = localMeta?.meta || {};
+                    trackObj.title = tags.title || trackObj.title;
+                    trackObj.artist = tags.artist || trackObj.artist;
+                    trackObj.album = tags.album || trackObj.album;
+                    trackObj.year = tags.year || trackObj.year;
+                    trackObj.genre = tags.genre || trackObj.genre;
+                    const pic = tags.pictures?.[0];
+                    if (pic?.data?.length) {
+                        trackObj.coverArt = URL.createObjectURL(new Blob([pic.data], {type: pic.mime || 'image/jpeg'}));
+                    }
+                } catch (e) { console.warn('Local M4A metadata read failed:', e); }
+            }
+            if (externalLrc) { trackObj.syncedLyrics = externalLrc; trackObj.lyrics = externalLrc; }
+            const cached = getCachedMetadata(trackObj.originalName);
+            if (cached) {
+                trackObj.title = cached.title; trackObj.artist = cached.artist; trackObj.album = cached.album;
+                trackObj.year = cached.year; trackObj.genre = cached.genre; trackObj.lyrics = cached.lyrics; trackObj.syncedLyrics = cached.syncedLyrics;
+            }
+            if (trackObj.syncedLyrics) trackObj.parsedLyrics = parseLRC(trackObj.syncedLyrics);
+
+            playlist.push(trackObj);
+            renderMatrix(); renderEditorTable();
+        }
+
+        function parseLRC(lrcText) {
+            const lines = lrcText.split(/\r?\n/);
+            const parsed = [];
+            const regex = /\[(\d{2,}):(\d{2}(?:\.\d{1,3})?)\](.*)/;
+            lines.forEach(line => {
+                const match = line.match(regex);
+                if (match) parsed.push({ time: parseInt(match[1]) * 60 + parseFloat(match[2]), text: match[3].trim() || "♪" });
+            });
+            return parsed;
+        }
+
+        function renderSyncedLyrics(track) {
+            const sideLyricsDisplay = document.getElementById('side-lyrics-display');
+            sideLyricsDisplay.innerHTML = '';
+            if(!track.parsedLyrics || track.parsedLyrics.length === 0) {
+                sideLyricsDisplay.innerHTML = `<div class="side-lyric-line">${track.lyrics || "No lyrics available"}</div>`;
+                return;
+            }
+            track.parsedLyrics.forEach((lyric) => {
+                const line = document.createElement('div');
+                line.className = 'side-lyric-line';
+                line.innerText = lyric.text;
+                line.dataset.time = lyric.time;
+                line.onclick = () => { audio.currentTime = lyric.time; };
+                sideLyricsDisplay.appendChild(line);
+            });
+        }
+
+        const searchInput = document.getElementById('sidebar-search-input');
+        searchInput.addEventListener('input', (e) => { renderMatrix(e.target.value); });
+        
+        document.getElementById('sort-matrix-btn').addEventListener('click', (e) => {
+            if (playlist.length === 0) return;
+            const currentlyPlayingUrl = playlist[currentIndex]?.url;
+            playlist.sort((a, b) => a.title.localeCompare(b.title));
+            if (currentlyPlayingUrl) currentIndex = playlist.findIndex(track => track.url === currentlyPlayingUrl);
+            renderMatrix(searchInput.value); renderEditorTable();
+            const btn = e.target; const og = btn.textContent; btn.textContent = "Sorted ✅"; setTimeout(() => btn.textContent = og, 1500);
+        });
+
+        function renderMatrix(filterText = '') {
+            const playlistMatrix = document.getElementById('playlist-matrix');
+            playlistMatrix.innerHTML = '';
+            
+            let tracksToRender = playlist;
+            if (activePlaylist && userPlaylists[activePlaylist]) { tracksToRender = userPlaylists[activePlaylist]; }
+            if (tracksToRender.length === 0) { playlistMatrix.innerHTML = `<div class="drag-fallback-message"><span>No audio structures mapped.</span></div>`; return; }
+
+            const lowerFilter = filterText.toLowerCase(); let renderedCount = 0;
+            
+            tracksToRender.forEach((track) => {
+                const index = playlist.indexOf(track); 
+                if (lowerFilter && !track.title.toLowerCase().includes(lowerFilter) && !track.artist.toLowerCase().includes(lowerFilter) && !track.album.toLowerCase().includes(lowerFilter)) return;
+
+                renderedCount++;
+                const card = document.createElement('div');
+                card.className = `music-row-strip ${index === currentIndex ? 'is-playing' : ''}`;
+                
+                const artSrc = track.coverArt || '';
+                const artElem = artSrc 
+                    ? `<img class="music-strip-art" src="${artSrc}">` 
+                    : `<div class="music-strip-art">🎵</div>`;
+
+                card.innerHTML = `
+                    ${artElem}
+                    <div class="music-strip-details">
+                        <div class="music-strip-title">${track.title}</div>
+                        <div class="music-strip-subtitle">${track.artist} — ${track.album}</div>
+                    </div>
+                `;
+
+                card.onclick = () => fireTrackSelection(index);
+                card.oncontextmenu = (e) => showContextMenu(e, track, index);
+
+                playlistMatrix.appendChild(card);
+            });
+
+            if (renderedCount === 0) {
+                playlistMatrix.innerHTML = `<div class="drag-fallback-message"><span>No tracks matched "${filterText}".</span></div>`;
+            }
+        }
+
+        // PLAYBACK ENGINE LOGIC
+        function fireTrackSelection(index) {
+            if (index < 0 || index >= playlist.length) return;
+            currentIndex = index;
+            const track = playlist[currentIndex];
+
+            audio.src = track.url;
+            audio.play();
+            isPlaying = true;
+
+            playSvg.querySelector('path').setAttribute('d', pausePath);
+
+            // Update Playbar Displays
+            document.getElementById('hud-title').textContent = track.title;
+            document.getElementById('hud-album').textContent = `${track.artist} — ${track.album}`;
+            const hudCover = document.getElementById('hud-cover');
+            if (track.coverArt) {
+                hudCover.src = track.coverArt;
+                hudCover.style.display = 'block';
+            } else {
+                hudCover.style.display = 'none';
+            }
+
+            document.getElementById('side-lyrics-subtitle').textContent = `${track.artist} — ${track.title}`;
+            renderSyncedLyrics(track);
+
+            // Video player sync if MP4
+            const sideVideo = document.getElementById('side-video-player');
+            if (/\.mp4$/i.test(track.name)) {
+                sideVideo.src = track.url;
+                sideVideo.style.display = 'block';
+            } else {
+                sideVideo.style.display = 'none';
+                sideVideo.src = '';
+            }
+
+            setupMediaSessionControls(track);
+            renderMatrix(searchInput.value);
+            renderEditorTable();
+        }
+
+        function manageTrackSkipping(manualNext = false) {
+            if (trackQueue.length > 0) {
+                const nextTrack = trackQueue.shift();
+                renderQueue();
+                const nextIndex = playlist.indexOf(nextTrack);
+                if (nextIndex !== -1) {
+                    fireTrackSelection(nextIndex);
+                    return;
+                }
+            }
+
+            if (playlist.length === 0) return;
+
+            if (repeatMode === 2 && !manualNext) {
+                audio.currentTime = 0;
+                audio.play();
+                return;
+            }
+
+            if (isShuffle) {
+                let randomIndex = Math.floor(Math.random() * playlist.length);
+                if (playlist.length > 1 && randomIndex === currentIndex) {
+                    randomIndex = (randomIndex + 1) % playlist.length;
+                }
+                fireTrackSelection(randomIndex);
+                return;
+            }
+
+            let nextIdx = currentIndex + 1;
+            if (nextIdx >= playlist.length) {
+                if (repeatMode === 1) nextIdx = 0;
+                else return;
+            }
+            fireTrackSelection(nextIdx);
+        }
+
+        // CONTROLS LISTENERS
+        playBtn.addEventListener('click', () => {
+            if (playlist.length === 0) return;
+            if (audio.paused) {
+                audio.play();
+                isPlaying = true;
+                playSvg.querySelector('path').setAttribute('d', pausePath);
+            } else {
+                audio.pause();
+                isPlaying = false;
+                playSvg.querySelector('path').setAttribute('d', playPath);
+            }
+        });
+
+        document.getElementById('prev-btn').addEventListener('click', () => {
+            if (audio.currentTime > 3) {
+                audio.currentTime = 0;
+            } else {
+                let prevIdx = (currentIndex - 1 + playlist.length) % playlist.length;
+                fireTrackSelection(prevIdx);
+            }
+        });
+
+        document.getElementById('next-btn').addEventListener('click', () => manageTrackSkipping(true));
+
+        audio.addEventListener('ended', () => manageTrackSkipping(false));
+
+        const seekSlider = document.getElementById('seek-slider');
+        const timeCurrent = document.getElementById('time-current');
+        const timeTotal = document.getElementById('time-total');
+
+        audio.addEventListener('timeupdate', () => {
+            if (!isNaN(audio.duration)) {
+                seekSlider.value = (audio.currentTime / audio.duration) * 100;
+                timeCurrent.textContent = formatTime(audio.currentTime);
+                timeTotal.textContent = formatTime(audio.duration);
+
+                // Highlight current synced lyric line
+                const track = playlist[currentIndex];
+                if (track && track.parsedLyrics && track.parsedLyrics.length > 0) {
+                    const lines = document.querySelectorAll('.side-lyric-line');
+                    let activeIndex = -1;
+                    for (let i = 0; i < track.parsedLyrics.length; i++) {
+                        if (track.parsedLyrics[i].time <= audio.currentTime) {
+                            activeIndex = i;
+                        } else {
+                            break;
+                        }
+                    }
+                    lines.forEach((line, idx) => {
+                        if (idx === activeIndex) {
+                            line.classList.add('active-lyric');
+                            line.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        } else {
+                            line.classList.remove('active-lyric');
+                        }
+                    });
+                }
+            }
+        });
+
+        seekSlider.addEventListener('input', () => {
+            if (!isNaN(audio.duration)) {
+                audio.currentTime = (seekSlider.value / 100) * audio.duration;
+            }
+        });
+
+        document.getElementById('volume-slider').addEventListener('input', (e) => {
+            audio.volume = e.target.value;
+        });
+
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+        }
+
+        // METADATA EDITOR LOGIC
+        let editingIndex = -1;
+
+        function renderEditorTable() {
+            const tbody = document.getElementById('picard-tbody');
+            tbody.innerHTML = '';
+            playlist.forEach((track, idx) => {
+                const tr = document.createElement('tr');
+                if (idx === editingIndex) tr.classList.add('active-metadata-row');
+                tr.innerHTML = `
+                    <td>${track.originalName}</td>
+                    <td>${track.title}</td>
+                    <td>${track.artist}</td>
+                    <td>${track.album}</td>
+                `;
+                tr.onclick = () => loadTrackIntoEditor(idx);
+                tbody.appendChild(tr);
+            });
+        }
+
+        function loadTrackIntoEditor(idx) {
+            editingIndex = idx;
+            const track = playlist[idx];
+
+            document.getElementById('selected-file-id').textContent = track.originalName;
+            
+            const titleInput = document.getElementById('tag-title');
+            const artistInput = document.getElementById('tag-artist');
+            const albumInput = document.getElementById('tag-album');
+            const yearInput = document.getElementById('tag-year');
+            const genreInput = document.getElementById('tag-genre');
+            const lyricsInput = document.getElementById('tag-lyrics');
+            const commitBtn = document.getElementById('save-tags-btn');
+
+            titleInput.disabled = false;
+            artistInput.disabled = false;
+            albumInput.disabled = false;
+            yearInput.disabled = false;
+            genreInput.disabled = false;
+            lyricsInput.disabled = false;
+            commitBtn.disabled = false;
+
+            titleInput.value = track.title;
+            artistInput.value = track.artist;
+            albumInput.value = track.album;
+            yearInput.value = track.year;
+            genreInput.value = track.genre;
+            lyricsInput.value = track.lyrics;
+
+            renderEditorTable();
+        }
+
+        document.getElementById('save-tags-btn').addEventListener('click', () => {
+            if (editingIndex === -1 || !playlist[editingIndex]) return;
+            const track = playlist[editingIndex];
+
+            track.title = document.getElementById('tag-title').value;
+            track.artist = document.getElementById('tag-artist').value;
+            track.album = document.getElementById('tag-album').value;
+            track.year = document.getElementById('tag-year').value;
+            track.genre = document.getElementById('tag-genre').value;
+            track.lyrics = document.getElementById('tag-lyrics').value;
+            
+            if (/\[\d{2}:\d{2}\.\d{2,3}\]/.test(track.lyrics)) {
+                track.syncedLyrics = track.lyrics;
+                track.parsedLyrics = parseLRC(track.lyrics);
+            } else {
+                track.syncedLyrics = null;
+                track.parsedLyrics = null;
+            }
+
+            // Commit to the selected original file through Android's Storage Access Framework.
+            // Keep the local cache unchanged unless the native file write succeeds.
+            if (window.AndroidTags && typeof window.AndroidTags.writeTags === 'function') {
+                const result = window.AndroidTags.writeTags(
+                    track.originalName, track.title, track.artist, track.album,
+                    track.year, track.genre, track.lyrics
+                );
+                if (result !== 'OK') {
+                    alert('Could not write tags to the original file.\n' + String(result).replace(/^ERROR:?/, ''));
+                    return;
+                }
+            } else {
+                alert('Direct file editing is only available in the Android app.');
+                return;
+            }
+
+            saveMetadata(track);
+            renderMatrix(searchInput.value);
+            renderEditorTable();
+
+            if (editingIndex === currentIndex) {
+                document.getElementById('hud-title').textContent = track.title;
+                document.getElementById('hud-album').textContent = `${track.artist} — ${track.album}`;
+                renderSyncedLyrics(track);
+            }
+
+            alert("Tags saved to the original audio file successfully!");
+        });
+
+        // Embedded pure-JavaScript ALAC/M4A decoder (offline).
+        /**
+         * ALAC (Apple Lossless) decoder — pure JS.
+         * Ported from Apple's ALAC reference decoder (Apache License 2.0):
+         *   ALACDecoder.cpp, ag_dec.c, dp_dec.c, matrix_dec.c, ALACBitUtilities.c
+         *   Copyright (c) 2011 Apple Inc. https://github.com/macosforge/alac
+         *
+         * createALAC(cookie) → { config, decodeFrame(frameBytes) → { channelData: Float32Array[], numSamples } }
+         */
+
+        // ── constants (aglib.h) ──────────────────────────────────────────────
+        const QBSHIFT = 9, QB = 1 << QBSHIFT
+        const MMULSHIFT = 2, MDENSHIFT = QBSHIFT - MMULSHIFT - 1, MOFF = 1 << (MDENSHIFT - 2)
+        const BITOFF = 24
+        const MAX_PREFIX_16 = 9, MAX_PREFIX_32 = 9, MAX_DATATYPE_BITS_16 = 16
+        const N_MAX_MEAN_CLAMP = 0xffff, N_MEAN_CLAMP_VAL = 0xffff
+        // MPEG element ids (ALACBitUtilities.h)
+        const ID_SCE = 0, ID_CPE = 1, ID_LFE = 3, ID_DSE = 4, ID_FIL = 6, ID_END = 7
+
+        // ── bit reader (ALACBitUtilities.c) ──────────────────────────────────
+        // pos = absolute bit index into data; data is padded with 8 trailing zeros so
+        // 32-bit window reads near the end are always in-bounds.
+        function bits(data, realLen) { return { data, pos: 0, realLen } }
+        function read(bb, n) { // BitBufferRead — up to 16 bits, MSB first
+          let p = bb.pos, o = p >> 3, d = bb.data
+          let v = (((d[o] << 16) | (d[o + 1] << 8) | d[o + 2]) << (p & 7)) & 0xFFFFFF
+          bb.pos = p + n
+          return v >>> (24 - n)
+        }
+        function readOne(bb) { let p = bb.pos; bb.pos = p + 1; return (bb.data[p >> 3] >> (7 - (p & 7))) & 1 }
+        function byteAlign(bb) { bb.pos = (bb.pos + 7) & ~7 }
+        function read32(d, o) { return (((d[o] << 24) | (d[o + 1] << 16) | (d[o + 2] << 8) | d[o + 3]) >>> 0) }
+
+        function getstreambits(d, bitoffset, numbits) {
+          let byteoffset = bitoffset >>> 3
+          let load1 = read32(d, byteoffset), result
+          if ((numbits + (bitoffset & 7)) > 32) {
+            result = (load1 << (bitoffset & 7)) >>> 0
+            let load2 = d[byteoffset + 4]
+            load2 = load2 >>> (8 - (numbits + (bitoffset & 7) - 32))
+            result = result >>> (32 - numbits)
+            result = (result | load2) >>> 0
+          } else {
+            result = load1 >>> (32 - numbits - (bitoffset & 7))
+          }
+          if (numbits !== 32) result = (result & (((1 << numbits) >>> 0) - 1)) >>> 0
+          return result >>> 0
+        }
+
+        // ── adaptive Golomb decode (ag_dec.c) ────────────────────────────────
+        function lg3a(x) { return 31 - Math.clz32(x + 3) }
+
+        // st = { p } carries the local bit position
+        function dynGet32(d, st, m, k, maxbits) {
+          let tempbits = st.p
+          let streamlong = (read32(d, tempbits >> 3) << (tempbits & 7)) >>> 0
+          let result = Math.clz32((~streamlong) >>> 0)
+          if (result >= MAX_PREFIX_32) {
+            result = getstreambits(d, tempbits + MAX_PREFIX_32, maxbits)
+            tempbits += MAX_PREFIX_32 + maxbits
+          } else {
+            tempbits += result + 1
+            if (k !== 1) {
+              streamlong = (streamlong << (result + 1)) >>> 0
+              let v = streamlong >>> (32 - k)
+              tempbits += k - 1
+              result = Math.imul(result, m)
+              if (v >= 2) { result += v - 1; tempbits += 1 }
+            }
+          }
+          st.p = tempbits
+          return result
+        }
+
+        function dynGet(d, st, m, k) {
+          let tempbits = st.p
+          let streamlong = (read32(d, tempbits >> 3) << (tempbits & 7)) >>> 0
+          let pre = Math.clz32((~streamlong) >>> 0), result
+          if (pre >= MAX_PREFIX_16) {
+            pre = MAX_PREFIX_16
+            tempbits += pre
+            streamlong = (streamlong << pre) >>> 0
+            result = streamlong >>> (32 - MAX_DATATYPE_BITS_16)
+            tempbits += MAX_DATATYPE_BITS_16
+          } else {
+            tempbits += pre + 1
+            streamlong = (streamlong << (pre + 1)) >>> 0
+            let v = streamlong >>> (32 - k)
+            tempbits += k
+            result = Math.imul(pre, m) + v - 1
+            if (v < 2) { result -= (v - 1); tempbits -= 1 }
+          }
+          st.p = tempbits
+          return result
+        }
+
+        // fills pc[0..numSamples) with residuals; advances bb.pos
+        function dynDecomp(p, bb, pc, numSamples, maxSize) {
+          let d = bb.data, st = { p: bb.pos }, maxPos = bb.realLen * 8
+          let mb = p.mb0, pb = p.pb, kb = p.kb, wb = p.wb
+          let zmode = 0, c = 0, o = 0
+          while (c < numSamples) {
+            if (st.p >= maxPos) throw Error('ALAC: ran past frame')
+            let m = mb >>> QBSHIFT
+            let k = Math.min(lg3a(m), kb)
+            m = (1 << k) - 1
+            let n = dynGet32(d, st, m, k, maxSize)
+            let ndecode = n + zmode
+            let mult = (-(ndecode & 1)) | 1
+            pc[o++] = ((ndecode + 1) >> 1) * mult
+            c++
+            mb = pb * (n + zmode) + mb - ((pb * mb) >> QBSHIFT)
+            if (n > N_MAX_MEAN_CLAMP) mb = N_MEAN_CLAMP_VAL
+            zmode = 0
+            if (((mb << MMULSHIFT) < QB) && (c < numSamples)) {
+              zmode = 1
+              k = Math.clz32(mb) - BITOFF + ((mb + MOFF) >> MDENSHIFT)
+              let mz = ((1 << k) - 1) & wb
+              n = dynGet(d, st, mz, k)
+              if (c + n > numSamples) throw Error('ALAC: zero-run overflow')
+              for (let j = 0; j < n; j++) { pc[o++] = 0; c++ }
+              if (n >= 65535) zmode = 0
+              mb = 0
+            }
+          }
+          bb.pos = st.p
+        }
+
+        // ── dynamic predictor (dp_dec.c) ─────────────────────────────────────
+        function signOf(i) { return (((-i) >>> 31) | (i >> 31)) }
+
+        function unpcBlock(pc1, out, num, coefs, numactive, chanbits, denshift) {
+          let chanshift = 32 - chanbits, denhalf = 1 << (denshift - 1)
+          out[0] = pc1[0]
+          if (numactive === 0) { for (let i = 1; i < num; i++) out[i] = pc1[i]; return }
+          if (numactive === 31) {
+            let prev = out[0]
+            for (let j = 1; j < num; j++) { let del = pc1[j] + prev; prev = (del << chanshift) >> chanshift; out[j] = prev }
+            return
+          }
+          for (let j = 1; j <= numactive; j++) { let del = pc1[j] + out[j - 1]; out[j] = (del << chanshift) >> chanshift }
+          let lim = numactive + 1
+          for (let j = lim; j < num; j++) {
+            let sum1 = 0, pb = j - 1, top = out[j - lim]
+            for (let kk = 0; kk < numactive; kk++) sum1 = (sum1 + Math.imul(coefs[kk], out[pb - kk] - top)) | 0
+            let del = pc1[j], del0 = del, sg = signOf(del)
+            del = (del + top + ((sum1 + denhalf) >> denshift)) | 0
+            out[j] = (del << chanshift) >> chanshift
+            if (sg > 0) {
+              for (let kk = numactive - 1; kk >= 0; kk--) {
+                let dd = top - out[pb - kk], sgn = signOf(dd)
+                coefs[kk] -= sgn
+                del0 -= Math.imul(numactive - kk, (Math.imul(sgn, dd) >> denshift))
+                if (del0 <= 0) break
+              }
+            } else if (sg < 0) {
+              for (let kk = numactive - 1; kk >= 0; kk--) {
+                let dd = top - out[pb - kk], sgn = signOf(dd)
+                coefs[kk] += sgn
+                del0 -= Math.imul(numactive - kk, (Math.imul(-sgn, dd) >> denshift))
+                if (del0 >= 0) break
+              }
+            }
+          }
+        }
+
+        // ── magic cookie (ALACSpecificConfig) ────────────────────────────────
+        function parseConfig(c) {
+          let u32 = (o) => (c[o] * 0x1000000) + (c[o + 1] << 16) + (c[o + 2] << 8) + c[o + 3]
+          return {
+            frameLength: u32(0), bitDepth: c[5], pb: c[6], mb: c[7], kb: c[8],
+            numChannels: c[9], maxRun: (c[10] << 8) | c[11],
+            sampleRate: u32(20),
+          }
+        }
+
+        function createALAC(cookie) {
+          let cfg = parseConfig(cookie)
+          let N = cfg.frameLength
+          let mixU = new Int32Array(N), mixV = new Int32Array(N), pred = new Int32Array(N)
+          let shiftBuf = new Int32Array(N * 2)
+          let scale = 1 / Math.pow(2, cfg.bitDepth - 1)
+
+          function agParams(pbFactor) {
+            let pb = ((cfg.pb * pbFactor) / 4) | 0
+            return { mb0: cfg.mb, pb, kb: cfg.kb, wb: (1 << cfg.kb) - 1 }
+          }
+
+          // decode one ALAC frame → per-channel Int32 samples; returns numSamples
+          function decodeElements(bb, chans, requested) {
+            let chanIndex = 0, numSamples = requested
+            while (true) {
+              if (bb.pos >> 3 >= bb.realLen) break
+              let tag = read(bb, 3)
+              if (tag === ID_SCE || tag === ID_LFE) {
+                read(bb, 4) // element instance tag
+                if (read(bb, 12) !== 0) throw Error('ALAC: bad header')
+                let hb = read(bb, 4)
+                let partial = hb >> 3, bytesShifted = (hb >> 1) & 3, escape = hb & 1
+                if (bytesShifted === 3) throw Error('ALAC: bad shift')
+                let shift = bytesShifted * 8
+                let chanBits = cfg.bitDepth - shift
+                if (partial) numSamples = ((read(bb, 16) << 16) | read(bb, 16)) >>> 0
+                if (!escape) {
+                  read(bb, 8); read(bb, 8) // mixBits, mixRes (unused for mono)
+                  let hu = read(bb, 8), modeU = hu >> 4, denShiftU = hu & 0xf
+                  let pu = read(bb, 8), pbFactorU = pu >> 5, numU = pu & 0x1f
+                  let coefsU = new Int16Array(32)
+                  for (let i = 0; i < numU; i++) coefsU[i] = read(bb, 16)
+                  let shiftPos = bb.pos
+                  if (bytesShifted) bb.pos += shift * numSamples
+                  dynDecomp(agParams(pbFactorU), bb, pred, numSamples, chanBits)
+                  if (modeU === 0) unpcBlock(pred, mixU, numSamples, coefsU, numU, chanBits, denShiftU)
+                  else { unpcBlock(pred, pred, numSamples, null, 31, chanBits, 0); unpcBlock(pred, mixU, numSamples, coefsU, numU, chanBits, denShiftU) }
+                  readShift(bb, shiftPos, shift, numSamples, 1)
+                } else {
+                  let s = 32 - chanBits
+                  if (chanBits <= 16) {
+                    for (let i = 0; i < numSamples; i++) mixU[i] = (read(bb, chanBits) << s) >> s
+                  } else {
+                    let extra = chanBits - 16
+                    for (let i = 0; i < numSamples; i++) { let v = (read(bb, 16) << 16) >> s; mixU[i] = v | read(bb, extra) }
+                  }
+                  bytesShifted = 0
+                }
+                let out = new Int32Array(numSamples)
+                for (let i = 0; i < numSamples; i++) out[i] = bytesShifted ? ((mixU[i] << shift) | shiftBuf[i]) : mixU[i]
+                chans[chanIndex++] = out
+              } else if (tag === ID_CPE) {
+                read(bb, 4)
+                if (read(bb, 12) !== 0) throw Error('ALAC: bad header')
+                let hb = read(bb, 4)
+                let partial = hb >> 3, bytesShifted = (hb >> 1) & 3, escape = hb & 1
+                if (bytesShifted === 3) throw Error('ALAC: bad shift')
+                let shift = bytesShifted * 8
+                let chanBits = cfg.bitDepth - shift + 1
+                if (partial) numSamples = ((read(bb, 16) << 16) | read(bb, 16)) >>> 0
+                let mixBits = 0, mixRes = 0
+                if (!escape) {
+                  mixBits = read(bb, 8); mixRes = (read(bb, 8) << 24) >> 24 // int8
+                  let hu = read(bb, 8), modeU = hu >> 4, denShiftU = hu & 0xf
+                  let pu = read(bb, 8), pbFactorU = pu >> 5, numU = pu & 0x1f
+                  let coefsU = new Int16Array(32)
+                  for (let i = 0; i < numU; i++) coefsU[i] = read(bb, 16)
+                  let hv = read(bb, 8), modeV = hv >> 4, denShiftV = hv & 0xf
+                  let pv = read(bb, 8), pbFactorV = pv >> 5, numV = pv & 0x1f
+                  let coefsV = new Int16Array(32)
+                  for (let i = 0; i < numV; i++) coefsV[i] = read(bb, 16)
+                  let shiftPos = bb.pos
+                  if (bytesShifted) bb.pos += shift * 2 * numSamples
+                  dynDecomp(agParams(pbFactorU), bb, pred, numSamples, chanBits)
+                  if (modeU === 0) unpcBlock(pred, mixU, numSamples, coefsU, numU, chanBits, denShiftU)
+                  else { unpcBlock(pred, pred, numSamples, null, 31, chanBits, 0); unpcBlock(pred, mixU, numSamples, coefsU, numU, chanBits, denShiftU) }
+                  dynDecomp(agParams(pbFactorV), bb, pred, numSamples, chanBits)
+                  if (modeV === 0) unpcBlock(pred, mixV, numSamples, coefsV, numV, chanBits, denShiftV)
+                  else { unpcBlock(pred, pred, numSamples, null, 31, chanBits, 0); unpcBlock(pred, mixV, numSamples, coefsV, numV, chanBits, denShiftV) }
+                  readShift(bb, shiftPos, shift, numSamples, 2)
+                } else {
+                  chanBits = cfg.bitDepth
+                  let s = 32 - chanBits
+                  if (chanBits <= 16) {
+                    for (let i = 0; i < numSamples; i++) {
+                      mixU[i] = (read(bb, chanBits) << s) >> s
+                      mixV[i] = (read(bb, chanBits) << s) >> s
+                    }
+                  } else {
+                    let extra = chanBits - 16
+                    for (let i = 0; i < numSamples; i++) {
+                      let v = (read(bb, 16) << 16) >> s; mixU[i] = v | read(bb, extra)
+                      let w = (read(bb, 16) << 16) >> s; mixV[i] = w | read(bb, extra)
+                    }
+                  }
+                  bytesShifted = 0
+                }
+                // un-mix
+                let l = new Int32Array(numSamples), r = new Int32Array(numSamples)
+                for (let j = 0; j < numSamples; j++) {
+                  let a, b
+                  if (mixRes !== 0) { a = mixU[j] + mixV[j] - ((mixRes * mixV[j]) >> mixBits); b = a - mixV[j] }
+                  else { a = mixU[j]; b = mixV[j] }
+                  if (bytesShifted) { a = (a << shift) | shiftBuf[2 * j]; b = (b << shift) | shiftBuf[2 * j + 1] }
+                  l[j] = a; r[j] = b
+                }
+                chans[chanIndex++] = l; chans[chanIndex++] = r
+              } else if (tag === ID_DSE) { skipDSE(bb) }
+              else if (tag === ID_FIL) { skipFIL(bb) }
+              else if (tag === ID_END) { byteAlign(bb); break }
+              else throw Error('ALAC: unsupported element ' + tag)
+              if (chanIndex >= chans.length) break
+            }
+            return numSamples
+          }
+
+          function readShift(bb, shiftPos, shift, numSamples, nch) {
+            if (!shift) return
+            let sb = { data: bb.data, pos: shiftPos, realLen: bb.realLen }
+            let count = numSamples * nch
+            for (let i = 0; i < count; i++) shiftBuf[i] = read(sb, shift)
+          }
+
+          function skipFIL(bb) { let count = read(bb, 4); if (count === 15) count += read(bb, 8) - 1; bb.pos += count * 8 }
+          function skipDSE(bb) {
+            read(bb, 4); let align = readOne(bb)
+            let count = read(bb, 8); if (count === 255) count += read(bb, 8)
+            if (align) byteAlign(bb)
+            bb.pos += count * 8
+          }
+
+          return {
+            config: cfg,
+            decodeFrame(frame) {
+              let data = new Uint8Array(frame.length + 8)
+              data.set(frame)
+              let bb = bits(data, frame.length)
+              let chans = new Array(cfg.numChannels)
+              let numSamples = decodeElements(bb, chans, cfg.frameLength)
+              let channelData = []
+              for (let c = 0; c < cfg.numChannels; c++) {
+                let src = chans[c] || new Int32Array(numSamples)
+                let f = new Float32Array(numSamples)
+                for (let i = 0; i < numSamples; i++) f[i] = src[i] * scale
+                channelData.push(f)
+              }
+              return { channelData, numSamples }
+            },
+          }
+        }
+
+
+        /**
+         * AAC decoder — FAAD2 compiled to WASM
+         * Decodes M4A (MP4/AAC) and raw ADTS streams. M4A files carrying ALAC
+         * (Apple Lossless) are decoded by the pure-JS ALAC decoder instead.
+         *
+         * let { channelData, sampleRate } = await decode(m4abuf)
+         */
+
+
+        /**
+         * Whole-file decode
+         * @param {Uint8Array|ArrayBuffer} src
+         * @returns {Promise<{channelData: Float32Array[], sampleRate: number}>}
+         */
+        async function decodeALACFile(src) {
+        	let buf = src instanceof Uint8Array ? src : new Uint8Array(src)
+        	let dec = await decoder()
+        	try {
+        		return dec.decode(buf)
+        	} finally {
+        		dec.free()
+        	}
+        }
+
+        /**
+         * Create decoder instance.
+         * Without options the decoder auto-detects M4A vs ADTS from the byte stream.
+         * With `asc` (AudioSpecificConfig) or `alac` (ALAC magic cookie) it decodes raw access
+         * units delivered out-of-band by a container demuxer (MP4, Matroska, AVI): each decode()
+         * call takes one complete frame, or an array of frames.
+         * `gapless` ({ start, duration } seconds of the media timeline, gapless() from the container's boxes)
+         * trims the encoder's priming and padding: the output starts at `start` and lasts `duration`.
+         * @param {{ asc?: Uint8Array, alac?: Uint8Array, gapless?: { start: number, duration?: number } }} [opts]
+         * @returns {Promise<{decode(chunk: Uint8Array | Uint8Array[]): {channelData, sampleRate}, flush(), free()}>}
+         */
+        async function decoder(opts) {
+        	let dec = new AACDecoder({})
+        	if (opts?.asc) { dec._initASC(opts.asc); dec._raw = true }
+        	else if (opts?.alac) { dec._initALAC(opts.alac); dec._raw = true }
+        	if (dec._raw && opts.gapless) dec._window(opts.gapless)
+        	return dec
+        }
+
+        const EMPTY = Object.freeze({ channelData: [], sampleRate: 0 })
+
+        class AACDecoder {
+        	constructor(mod) {
+        		this.m = mod
+        		this.h = null
+        		this.sr = 0
+        		this.ch = 0
+        		this.done = false
+        		this._ptr = 0
+        		this._cap = 0
+        		this._left = null
+        		this._fileOff = 0     // absolute file offset of _left[0] (M4A streaming)
+        		this._skip = 0        // bytes to discard from incoming data (M4A streaming, when next frame is past _left)
+        		this._m4a = null      // M4A streaming iterator: { sizes, stco, stsc, idx, ci, sInC, spc, nextOff }
+        		this._accum = null    // Uint8Array[] — M4A header accumulator
+        		this._accumLen = 0
+        		this._alac = null     // ALAC decoder when the M4A carries Apple Lossless
+        		this._raw = false     // raw access units (config given up-front)
+        		this._gap = null      // gapless trim: { skip, left } output samples (_window)
+        		this._core = 0        // the AudioSpecificConfig's own rate (half the output's with SBR)
+        	}
+
+        	decode(data) {
+        		if (this.done) throw Error('Decoder already freed')
+        		if (this._raw) {
+        			let frames = (Array.isArray(data) ? data : [data]).filter(f => f?.byteLength).map(f => f instanceof Uint8Array ? f : new Uint8Array(f))
+        			return frames.length ? this._trim(this._feedFrames(frames)) : EMPTY
+        		}
+        		if (!data || !data.byteLength) return EMPTY
+
+        		let buf = data instanceof Uint8Array ? data : new Uint8Array(data)
+
+        		if (this._m4a) return this._feedM4AData(buf)
+        		if (this.h) return this._decodeADTS(buf)
+        		// M4A: accumulating moov+mdat header, or first chunk starts with ftyp
+        		if (this._accum || (buf.length > 8 && buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70)) {
+        			(this._accum ??= []).push(buf)
+        			this._accumLen += buf.length
+        			return this._tryM4AInit()
+        		}
+        		return this._decodeADTS(buf)
+        	}
+
+        	flush() {
+        		this._left = null
+        		return EMPTY
+        	}
+
+        	free() {
+        		if (this.done) return
+        		this.done = true
+        		if (this.h) {
+        			this.m._aac_close(this.h)
+        			this.m._aac_free_buf()
+        			this.h = null
+        		}
+        		if (this._ptr) {
+        			this.m._free(this._ptr)
+        			this._ptr = 0
+        			this._cap = 0
+        		}
+        		this._accum = null; this._accumLen = 0
+        		this._m4a = null; this._left = null; this._alac = null
+        		this._fileOff = 0; this._skip = 0
+        	}
+
+        	_catAccum() {
+        		if (this._accum.length === 1) return this._accum[0]
+        		let buf = new Uint8Array(this._accumLen), off = 0
+        		for (let c of this._accum) { buf.set(c, off); off += c.length }
+        		return buf
+        	}
+
+        	_tryM4AInit() {
+        		let buf = this._catAccum()
+        		// tables are collected per trak — a second non-audio track (e.g. a QuickTime
+        		// chapter/text track, github #48) must not clobber the audio track's tables
+        		let traks = [], t = null, moov = false, mvhd = null, smpb = null
+
+        		parseBoxes(buf, 0, buf.length, (type, data) => {
+        			if (type === 'moov') moov = true
+        			else if (type === 'mvhd') mvhd = data
+        			else if (type === 'ilst') smpb = data
+        			else if (type === 'trak') traks.push(t = {})
+        			else if (!t) return
+        			else if (type === 'esds') t.asc = parseEsds(data)
+        			else if (type === 'alac') t.alacCookie = data // ALAC magic cookie: version/flags(4) + ALACSpecificConfig(24)
+        			else if (type === 'stsz') t.stsz = parseStsz(data)
+        			else if (type === 'stco') t.stco = parseStco(data)
+        			else if (type === 'co64') t.stco = parseCo64(data)
+        			else if (type === 'stsc') t.stsc = parseStsc(data)
+        			else if (type === 'mdhd' || type === 'elst' || type === 'stts') t[type] = data
+        		})
+
+        		// the audio track: first trak with an audio config + sample tables
+        		let track = traks.find(t => (t.asc || t.alacCookie) && t.stsz && t.stco?.length) ?? {}
+        		let { asc, alacCookie, stsz, stco, stsc } = track
+        		if ((!asc && !alacCookie) || !stsz || !stco?.length) {
+        			// the whole moov is here and still no AAC/ALAC track — other codecs live in @audio/decode-mp4
+        			if (moov) throw Error('No AAC/ALAC audio track in MP4')
+        			return EMPTY // moov/tables not ready
+        		}
+
+        		if (alacCookie) this._initALAC(alacCookie)
+        		else this._initASC(asc)
+        		let g = gapless({ elst: track.elst, mdhd: track.mdhd, stts: track.stts, mvhd, ilst: smpb, asc, alac: alacCookie })
+        		if (g) this._window(g)
+
+        		// Streaming: walk sample tables by absolute file offset so chunk boundaries are irrelevant.
+        		this._accum = null; this._accumLen = 0
+        		this._m4a = { sizes: stsz, stco, stsc, idx: 0, ci: 0, sInC: 0, spc: spcAt(0, stsc), nextOff: stco[0] }
+        		this._left = buf
+        		this._fileOff = 0
+        		this._skip = 0
+        		return this._extractM4A()
+        	}
+
+        	// ALAC (Apple Lossless) — pure JS, no FAAD2. Cookie: 24-byte ALACSpecificConfig, optionally
+        	// preceded by version/flags (MP4 `alac` box body, 28) or the whole atom (ffmpeg extradata, 36).
+        	_initALAC(cookie) {
+        		this._alac = createALAC(cookie.subarray(cookie.length - 24))
+        		this.sr = this._alac.config.sampleRate
+        		this.ch = this._alac.config.numChannels
+        	}
+
+        	// Init WASM decoder with AudioSpecificConfig
+        	_initASC(asc) {
+        		let m = this.m, h = m._aac_create()
+        		let srP = m._aac_sr_ptr(), chP = m._aac_ch_ptr()
+        		let ptr = this._alloc(asc.length)
+        		m.HEAPU8.set(asc, ptr)
+        		let err = m._aac_init2(h, ptr, asc.length, srP, chP)
+        		if (err < 0) { m._aac_close(h); throw Error('AAC init failed (code ' + err + ')') }
+        		this.sr = m.getValue(srP, 'i32')
+        		this.ch = m.getValue(chP, 'i8')
+        		if (!this.ch) { m._aac_close(h); throw Error('AAC init: no channels in ASC') }
+        		this.h = h
+        		this._core = ascRate(asc) || this.sr
+        		this._order = AAC_ORDER[(asc[1] >> 3) & 15]
+        	}
+
+        	_feedM4AData(buf) {
+        		if (this._skip > 0) {
+        			let n = Math.min(this._skip, buf.length)
+        			this._skip -= n
+        			this._fileOff += n
+        			buf = buf.subarray(n)
+        			if (!buf.length) return EMPTY
+        		}
+        		this._left = append(this._left, buf)
+        		return this._extractM4A()
+        	}
+
+        	_extractM4A() {
+        		let st = this._m4a, frames = []
+        		while (st.idx < st.sizes.length) {
+        			let off = st.nextOff, sz = st.sizes[st.idx]
+        			let bufOff = off - this._fileOff
+        			if (bufOff + sz > this._left.length) break
+        			if (bufOff >= 0) frames.push(this._left.subarray(bufOff, bufOff + sz))
+        			advanceM4A(st)
+        		}
+
+        		if (st.idx < st.sizes.length) {
+        			let nextOff = st.nextOff, end = this._fileOff + this._left.length
+        			if (nextOff >= end) {
+        				this._skip = nextOff - end
+        				this._fileOff = end
+        				this._left = null
+        			} else if (nextOff > this._fileOff) {
+        				this._left = this._left.subarray(nextOff - this._fileOff).slice()
+        				this._fileOff = nextOff
+        			}
+        		} else {
+        			this._left = null
+        		}
+
+        		return frames.length ? this._trim(this._feedFrames(frames)) : EMPTY
+        	}
+
+        	// The presentation window in output samples. FAAD2 withholds its first frame (1024 samples, 2048 with
+        	// SBR), so its output starts that far into the media; SBR's QMF filterbanks delay it by 962 samples (the
+        	// offset of Apple's HE-AAC against its source). ALAC has no delay.
+        	_window({ start = 0, duration }) {
+        		let sbr = this.sr > this._core * 1.5 ? 2 : 1, offset = this._alac ? 0 : 1024 * sbr - (sbr > 1 ? SBR_DELAY : 0)
+        		this._gap = { skip: Math.max(0, Math.round(start * this.sr) - offset), left: duration == null ? null : Math.round(duration * this.sr) }
+        	}
+
+        	// drop the priming, stop at the presentation's end
+        	_trim(r) {
+        		let g = this._gap
+        		if (!g || !r.channelData.length) return r
+        		let n = r.channelData[0].length, a = Math.min(n, g.skip), b = g.left == null ? n : Math.min(n, a + g.left)
+        		g.skip -= a
+        		if (g.left != null) g.left -= b - a
+        		if (b <= a) return EMPTY
+        		return a || b < n ? { ...r, channelData: r.channelData.map(c => c.subarray(a, b)) } : r
+        	}
+
+        	_alloc(len) {
+        		if (len > this._cap) {
+        			if (this._ptr) this.m._free(this._ptr)
+        			this._cap = len
+        			this._ptr = this.m._malloc(len)
+        		}
+        		return this._ptr
+        	}
+
+        	_decodeADTS(buf) {
+        		let m = this.m
+
+        		if (this._left) { buf = append(this._left, buf); this._left = null }
+
+        		if (!this.h) {
+        			if (buf.length < 7) { this._left = buf.slice(); return EMPTY }
+        			let h = m._aac_create()
+        			let srP = m._aac_sr_ptr(), chP = m._aac_ch_ptr()
+        			let ptr = this._alloc(buf.length)
+        			m.HEAPU8.set(buf, ptr)
+        			let consumed = m._aac_init(h, ptr, buf.length, srP, chP)
+        			if (consumed < 0) { m._aac_close(h); throw Error('ADTS init failed (code ' + consumed + ')') }
+        			let a = adtsAt(buf)  // the first ADTS header: channel_configuration spans bytes 2 and 3
+        			if (a >= 0) this._order = AAC_ORDER[((buf[a + 2] & 1) << 2) | (buf[a + 3] >> 6)]
+        			this.sr = m.getValue(srP, 'i32')
+        			this.ch = m.getValue(chP, 'i8')
+        			if (!this.ch) {
+        				// not enough data to detect channels — buffer for next call
+        				m._aac_close(h)
+        				this._left = buf.length < 8192 ? buf.slice() : null
+        				return EMPTY
+        			}
+        			this.h = h
+        			buf = buf.subarray(consumed)
+        		}
+
+        		// extract complete ADTS frames only — never feed partial data to FAAD2
+        		let frames = [], pos = 0
+        		while (pos + 6 < buf.length) {
+        			if (buf[pos] !== 0xFF || (buf[pos + 1] & 0xF6) !== 0xF0) { pos++; continue }
+        			let flen = ((buf[pos + 3] & 0x03) << 11) | (buf[pos + 4] << 3) | (buf[pos + 5] >> 5)
+        			if (flen < 7 || pos + flen > buf.length) break
+        			frames.push(buf.subarray(pos, pos + flen))
+        			pos += flen
+        		}
+
+        		if (pos < buf.length) {
+        			let left = buf.subarray(pos)
+        			this._left = left.length < 8192 ? left.slice() : null
+        		}
+
+        		if (!frames.length) return EMPTY
+        		return this._feedFrames(frames)
+        	}
+
+        	_feedFrames(frames) {
+        		if (this._alac) return this._feedALAC(frames)
+        		let m = this.m, h = this.h
+        		let chunks = [], totalPerCh = 0, channels = this.ch, errors = 0
+
+        		for (let frame of frames) {
+        			let ptr = this._alloc(frame.length)
+        			m.HEAPU8.set(frame, ptr)
+        			let out = m._aac_decode(h, ptr, frame.length)
+        			if (!out) { errors++; continue }
+
+        			let n = m._aac_samples()
+        			let sr = m._aac_samplerate()
+        			if (sr) this.sr = sr
+        			let ch = m._aac_channels()
+        			if (ch) channels = ch
+
+        			let spc = n / channels
+        			chunks.push({ data: new Float32Array(m.HEAPF32.buffer, out, n).slice(), ch: channels, spc })
+        			totalPerCh += spc
+        		}
+
+        		if (!totalPerCh) return EMPTY
+
+        		let channelData = Array.from({ length: channels }, () => new Float32Array(totalPerCh))
+        		let pos = 0
+        		for (let { data, ch, spc } of chunks) {
+        			let order = ch === this._order?.length ? this._order : null
+        			for (let c = 0; c < ch; c++) {
+        				let out = channelData[c], k = order ? order[c] : c
+        				for (let s = 0; s < spc; s++) out[pos + s] = data[s * ch + k]
+        			}
+        			pos += spc
+        		}
+
+        		return { channelData, sampleRate: this.sr, errors }
+        	}
+
+        	_feedALAC(frames) {
+        		let channels = this.ch, parts = [], total = 0
+        		for (let frame of frames) {
+        			let r = this._alac.decodeFrame(frame)
+        			parts.push(r.channelData)
+        			total += r.numSamples
+        		}
+        		if (!total) return EMPTY
+        		let channelData = Array.from({ length: channels }, () => new Float32Array(total))
+        		let pos = 0
+        		for (let cd of parts) {
+        			let n = cd[0].length
+        			for (let c = 0; c < channels; c++) channelData[c].set(cd[c], pos)
+        			pos += n
+        		}
+        		return { channelData, sampleRate: this.sr }
+        	}
+        }
+
+
+        // The first ADTS header (ISO/IEC 14496-3 Annex 1.A): past an ID3v2 tag by its size, a 12-bit 0xFFF sync with layer 00,
+        // and the next frame's sync where its length points, when the buffer holds it: a 0xFF inside a tag is no header
+        function adtsAt(buf) {
+        	let p = buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33 && buf.length >= 10
+        		? 10 + ((buf[6] & 0x7F) << 21 | (buf[7] & 0x7F) << 14 | (buf[8] & 0x7F) << 7 | buf[9] & 0x7F) + (buf[5] & 0x10 ? 10 : 0) : 0
+        	const sync = i => buf[i] === 0xFF && (buf[i + 1] & 0xF6) === 0xF0
+        	for (; p + 7 <= buf.length; p++) {
+        		if (!sync(p)) continue
+        		let n = p + ((buf[p + 3] & 3) << 11 | buf[p + 4] << 3 | buf[p + 5] >> 5)
+        		if (n >= p + 7 && (n + 2 > buf.length || sync(n))) return p
+        	}
+        	return -1
+        }
+
+
+        // ===== M4A demuxer =====
+
+        function append(left, buf) {
+        	if (!left?.length) return buf.slice()
+        	let merged = new Uint8Array(left.length + buf.length)
+        	merged.set(left); merged.set(buf, left.length)
+        	return merged
+        }
+
+        const CONTAINERS = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl', 'udta', 'meta', 'edts', 'sinf'])
+
+        function parseBoxes(buf, start, end, cb) {
+        	let off = start
+        	while (off < end - 8) {
+        		let size = r32(buf, off)
+        		let type = String.fromCharCode(buf[off + 4], buf[off + 5], buf[off + 6], buf[off + 7])
+
+        		if (size === 0) size = end - off
+        		else if (size === 1 && off + 16 <= end) {
+        			size = r32(buf, off + 12)
+        			if (size < 16) break
+        		} else if (size < 8) break
+
+        		// skip mdat fast — the raw frames don't interest us here
+        		if (type === 'mdat') { off += size; continue }
+        		// truncated non-mdat box: tables would be garbage — wait for more data
+        		if (off + size > end) break
+
+        		let bodyOff = off + 8
+        		if (type === 'stsd') parseSampleDesc(buf, bodyOff, size - 8, cb)
+        		else if (CONTAINERS.has(type)) {
+        			if (type === 'trak') cb(type, null) // track boundary — tables that follow belong to this trak
+        			parseBoxes(buf, bodyOff + (type === 'meta' ? 4 : 0), off + size, cb)
+        			if (type === 'moov') cb(type, null) // whole moov parsed — tables are final
+        		}
+        		else cb(type, buf.subarray(bodyOff, off + size))
+
+        		off += size
+        	}
+        }
+
+        function parseSampleDesc(buf, off, len, cb) {
+        	let entries = r32(buf, off + 4), pos = off + 8
+        	for (let i = 0; i < entries && pos < off + len; i++) {
+        		let eSize = r32(buf, pos)
+        		let eType = String.fromCharCode(buf[pos + 4], buf[pos + 5], buf[pos + 6], buf[pos + 7])
+        		// recurse into the audio sample entry so its child boxes (esds for AAC, alac cookie for ALAC) surface.
+        		// QuickTime sound description versions: v0 = 36-byte header, v1 adds 16 bytes, v2 declares its own size.
+        		if (eType === 'mp4a' || eType === 'alac') {
+        			let ver = (buf[pos + 16] << 8) | buf[pos + 17]
+        			let head = ver === 1 ? 52 : ver === 2 ? r32(buf, pos + 36) : 36
+        			if (eSize > head) parseBoxes(buf, pos + head, pos + eSize, cb)
+        		}
+        		pos += eSize
+        	}
+        }
+
+        // Gapless: the presentation window of an MP4 audio track, { start, duration } in seconds of the media timeline
+        // (null without gapless information). From the edit list (ISO/IEC 14496-12 §8.6.6): its one media edit's media_time
+        // is where the presentation starts, past the encoder's priming; its length is the media's (stts) past that
+        // start, capped by the edit's duration to within the movie timescale's tick (ffmpeg writes whole milliseconds,
+        // floored); a duration of 0 leaves it open (§8.6.6: the edit runs to the media's end). Else iTunes' iTunSMPB tag (Apple's encoders): priming and length in samples at the codec's own rate
+        // (the AudioSpecificConfig's, half the output's with SBR; ALAC's cookie's). The codec then drops its own delay
+        // (decoder({ gapless })). Boxes are their bodies; `asc` or `alac` is the track's codec config.
+        function gapless({ elst, mdhd, stts, mvhd, ilst, asc, alac }) {
+        	let rate = asc ? ascRate(asc) : alac?.length >= 24 ? r32(alac, alac.length - 4) : 0
+        	let edits = mediaEdits(elst), edit = edits[0], ts = mdhd ? timescale(mdhd) : 0
+        	// several media edits cut or repeat the media: no window of it presents them, so it decodes whole
+        	if (edits.length > 1) return null
+        	if (edit && ts) {
+        		// a fragmented file's tables are empty (its samples ride in moof boxes): its length stays open
+        		let start = edit.mediaTime / ts, media = stts ? sttsTotal(stts) / ts : 0, duration = media > start ? media - start : undefined
+        		let mts = mvhd ? timescale(mvhd) : 0
+        		if (edit.duration && mts) duration = Math.min(duration ?? Infinity, (edit.duration + (mts < ts ? 1 : 0)) / mts)
+        		return { start, duration }
+        	}
+        	let smpb = ilst && parseSmpb(ilst)
+        	if (smpb && rate) return { start: smpb.priming / rate, duration: smpb.total ? smpb.total / rate : undefined }
+        	return null
+        }
+
+        const SBR_DELAY = 962
+
+        // the edits that map media (media_time −1 is an empty edit: a pause, not a trim)
+        function mediaEdits(data) {
+        	let edits = []
+        	if (!data) return edits
+        	let v = data[0], n = r32(data, 4), p = 8
+        	for (let i = 0; i < n; i++, p += v === 1 ? 20 : 12) {
+        		let duration = v === 1 ? r32(data, p) * 2 ** 32 + r32(data, p + 4) : r32(data, p)
+        		let hi = r32(data, v === 1 ? p + 8 : p + 4), mediaTime = v === 1 ? (hi | 0) * 2 ** 32 + r32(data, p + 12) : hi | 0
+        		if (mediaTime >= 0) edits.push({ duration, mediaTime })
+        	}
+        	return edits
+        }
+
+        const timescale = d => r32(d, d[0] === 1 ? 20 : 12) // mvhd / mdhd: version(1) flags(3) created modified timescale
+
+        function sttsTotal(d) {
+        	let n = r32(d, 4), s = 0
+        	for (let i = 0; i < n; i++) s += r32(d, 8 + i * 8) * r32(d, 12 + i * 8)
+        	return s
+        }
+
+        // AAC channel configurations 3–6 put the centre first: C L R [Cs | Ls Rs [LFE]] (ISO/IEC 14496-3 Table 1.19).
+        // Output channel j takes decoded channel AAC_ORDER[config][j]: SMPTE/WAV order (L R C LFE Ls Rs), as the family's
+        // other decoders and `audio`'s loudness weights read them (ITU-R BS.1770)
+        const AAC_ORDER = { 3: [1, 2, 0], 4: [1, 2, 0, 3], 5: [1, 2, 0, 3, 4], 6: [1, 2, 0, 5, 3, 4] }
+        // 7 (8 channels) is not mapped: its second pair is outside front by that table, the sides to most 7.1 encoders
+
+        // the AudioSpecificConfig's own sample rate (the core's, when SBR doubles the output)
+        const ASC_RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350]
+        function ascRate(asc) {
+        	let i = ((asc[0] & 7) << 1) | (asc[1] >> 7)
+        	if ((asc[0] >> 3) === 31) i = (asc[1] >> 1) & 15 // escaped object type: the index sits 6 bits later
+        	return i === 15 ? ((asc[1] & 0x7F) << 17 | asc[2] << 9 | asc[3] << 1 | asc[4] >> 7) : ASC_RATES[i] || 0
+        }
+
+        // iTunes gapless tag (freeform '----' atom named iTunSMPB): hex fields, the 2nd priming, 3rd padding, 4th length
+        function parseSmpb(ilst) {
+        	for (let off = 0; off + 8 <= ilst.length;) {
+        		let size = r32(ilst, off)
+        		if (size < 8) break
+        		if (ilst[off + 4] === 0x2D && ilst[off + 5] === 0x2D && ilst[off + 6] === 0x2D && ilst[off + 7] === 0x2D) {
+        			let name = '', value = null
+        			for (let p = off + 8; p + 8 <= off + size;) {
+        				let sz = r32(ilst, p), ty = String.fromCharCode(ilst[p + 4], ilst[p + 5], ilst[p + 6], ilst[p + 7])
+        				if (sz < 8) break
+        				if (ty === 'name') name = String.fromCharCode(...ilst.subarray(p + 12, p + sz))
+        				else if (ty === 'data') value = String.fromCharCode(...ilst.subarray(p + 16, p + sz))
+        				p += sz
+        			}
+        			if (name === 'iTunSMPB' && value) {
+        				let f = value.trim().split(/\s+/).map(h => parseInt(h, 16))
+        				if (f.length >= 4 && f.every(Number.isFinite)) return { priming: f[1], padding: f[2], total: f[3] }
+        			}
+        		}
+        		off += size
+        	}
+        	return null
+        }
+
+        function parseEsds(data) {
+        	let off = 4
+        	while (off < data.length - 2) {
+        		let tag = data[off++], len = 0, b
+        		do { b = data[off++]; len = (len << 7) | (b & 0x7f) } while (b & 0x80 && off < data.length)
+        		if (tag === 0x03) off += 3
+        		else if (tag === 0x04) off += 13
+        		else if (tag === 0x05) return data.subarray(off, off + len)
+        		else off += len
+        	}
+        	return null
+        }
+
+        function parseStsz(data) {
+        	let sz = r32(data, 4), n = r32(data, 8)
+        	if (sz) return Array(n).fill(sz)
+        	let sizes = new Array(n)
+        	for (let i = 0; i < n; i++) sizes[i] = r32(data, 12 + i * 4)
+        	return sizes
+        }
+
+        function parseStco(data) {
+        	let n = r32(data, 4), o = new Array(n)
+        	for (let i = 0; i < n; i++) o[i] = r32(data, 8 + i * 4)
+        	return o
+        }
+
+        function parseCo64(data) {
+        	let n = r32(data, 4), o = new Array(n)
+        	for (let i = 0; i < n; i++) o[i] = r32(data, 8 + i * 8 + 4)
+        	return o
+        }
+
+        function parseStsc(data) {
+        	let n = r32(data, 4), e = new Array(n)
+        	for (let i = 0; i < n; i++) e[i] = { first: r32(data, 8 + i * 12), spc: r32(data, 12 + i * 12) }
+        	return e
+        }
+
+        function spcAt(ci, stsc) {
+        	if (!stsc?.length) return 1
+        	let spc = 1, cn = ci + 1
+        	for (let j = stsc.length - 1; j >= 0; j--)
+        		if (cn >= stsc[j].first) { spc = stsc[j].spc; break }
+        	return spc
+        }
+
+        function advanceM4A(st) {
+        	st.nextOff += st.sizes[st.idx]
+        	st.idx++
+        	st.sInC++
+        	if (st.sInC >= st.spc && st.ci + 1 < st.stco.length) {
+        		st.ci++
+        		st.sInC = 0
+        		st.spc = spcAt(st.ci, st.stsc)
+        		st.nextOff = st.stco[st.ci]
+        	}
+        }
+
+        function r32(buf, off) {
+        	return (buf[off] << 24 | buf[off + 1] << 16 | buf[off + 2] << 8 | buf[off + 3]) >>> 0
+        }
+
+
+        /**
+         * M4A / MP4 metadata — iTunes-style ilst tags + cover art.
+         * @module @audio/decode-aac/meta
+         *
+         * import { parseMeta } from '@audio/decode-aac/meta'
+         * let { meta, sampleRate } = parseMeta(m4aBytes)
+         * // meta: { title, artist, album, year, genre, track, ..., pictures, raw }
+         */
+
+        const TD = new TextDecoder('utf-8')
+        const C = String.fromCharCode(0xA9) // © prefix used by iTunes text atoms
+
+        function r32(b, o) { return (b[o] * 0x1000000) + (b[o + 1] << 16) + (b[o + 2] << 8) + b[o + 3] }
+        function r16(b, o) { return (b[o] << 8) | b[o + 1] }
+        function typ(b, o) { return String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]) }
+
+        const ILST_MAP = {
+          [C + 'nam']: 'title', [C + 'ART']: 'artist', aART: 'albumartist', [C + 'alb']: 'album',
+          [C + 'day']: 'year', [C + 'gen']: 'genre', [C + 'wrt']: 'composer', [C + 'cmt']: 'comment',
+          [C + 'too']: 'software', cprt: 'copyright', [C + 'lyr']: 'lyrics'
+        }
+
+        const META_CONTAINERS = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl', 'udta', 'meta'])
+
+        function applyTag(name, flags, payload, meta, pictures) {
+          if (name === 'covr') {
+            let mime = flags === 14 ? 'image/png' : flags === 13 ? 'image/jpeg' : 'application/octet-stream'
+            pictures.push({ mime, type: 3, description: '', data: payload.slice() })
+            return
+          }
+          if (name === 'trkn') { if (payload.length >= 4) meta.track = String(r16(payload, 2)); return }
+          if (name === 'disk') { if (payload.length >= 4) meta.disc = String(r16(payload, 2)); return }
+          if (name === 'tmpo') { if (payload.length >= 2) meta.bpm = String(r16(payload, 0)); return }
+          let key = ILST_MAP[name]
+          if (key && meta[key] == null) meta[key] = TD.decode(payload).replace(/\0+$/, '')
+        }
+
+        // ilst children are tag atoms; each holds a 'data' sub-atom: type(4) + flags(4) + reserved(4) + value
+        function parseIlst(b, start, end, meta, pictures) {
+          let off = start
+          while (off + 8 <= end) {
+            let size = r32(b, off); if (size < 8) break
+            let name = typ(b, off + 4), aEnd = Math.min(off + size, end), p = off + 8
+            while (p + 16 <= aEnd) {
+              let dsize = r32(b, p); if (dsize < 16) break
+              if (typ(b, p + 4) === 'data') {
+                let flags = r32(b, p + 8) & 0xFFFFFF
+                applyTag(name, flags, b.subarray(p + 16, Math.min(p + dsize, aEnd)), meta, pictures)
+                break
+              }
+              p += dsize
+            }
+            off += size
+          }
+        }
+
+        function walk(b, start, end, ctx) {
+          let off = start
+          while (off + 8 <= end) {
+            let size = r32(b, off), type = typ(b, off + 4)
+            if (size === 0) size = end - off
+            else if (size === 1) break // 64-bit box — not expected in moov metadata
+            if (size < 8 || off + size > end) break
+            let bodyOff = off + 8
+            if (type === 'ilst') parseIlst(b, bodyOff, off + size, ctx.meta, ctx.pictures)
+            else if (type === 'stsd') walk(b, bodyOff + 8, off + size, ctx) // FullBox(4) + entryCount(4)
+            else if ((type === 'mp4a' || type === 'alac') && !ctx.sampleRate) ctx.sampleRate = r16(b, bodyOff + 24)
+            else if (META_CONTAINERS.has(type)) walk(b, bodyOff + (type === 'meta' ? 4 : 0), off + size, ctx)
+            off += size
+          }
+        }
+
+        /** Parse M4A/MP4 metadata. Returns { meta, sampleRate, markers, regions } or null. */
+        function parseMeta(bytes) {
+          let b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
+          if (b.length < 8 || typ(b, 4) !== 'ftyp') return null
+          let ctx = { meta: {}, pictures: [], sampleRate: 0 }
+          walk(b, 0, b.length, ctx)
+          ctx.meta.pictures = ctx.pictures
+          return { meta: ctx.meta, sampleRate: ctx.sampleRate, markers: [], regions: [] }
+        }
+
+        async function decodeALACToWav(file) {
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            const result = await decodeALACFile(bytes);
+            if (!result.channelData || !result.channelData.length || !result.sampleRate) throw new Error('No decoded ALAC audio data was returned.');
+            const channels = result.channelData.length, frames = result.channelData[0].length, bytesPerSample = 2;
+            const dataBytes = frames * channels * bytesPerSample, wav = new ArrayBuffer(44 + dataBytes), view = new DataView(wav);
+            const writeText = (offset, value) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };
+            writeText(0, 'RIFF'); view.setUint32(4, 36 + dataBytes, true); writeText(8, 'WAVE'); writeText(12, 'fmt ');
+            view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, channels, true);
+            view.setUint32(24, result.sampleRate, true); view.setUint32(28, result.sampleRate * channels * bytesPerSample, true);
+            view.setUint16(32, channels * bytesPerSample, true); view.setUint16(34, 16, true); writeText(36, 'data'); view.setUint32(40, dataBytes, true);
+            let offset = 44;
+            for (let i = 0; i < frames; i++) for (let c = 0; c < channels; c++) {
+                const sample = Math.max(-1, Math.min(1, result.channelData[c][i]));
+                view.setInt16(offset, sample < 0 ? sample * 32768 : sample * 32767, true); offset += 2;
+            }
+            return new Blob([wav], { type: 'audio/wav' });
+        }
+    </script>
+</body>
+</html>
