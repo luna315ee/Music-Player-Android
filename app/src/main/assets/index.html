@@ -709,6 +709,44 @@
             .friendly-icon, .friendly-empty-icon { background:linear-gradient(135deg,#ff526f,#d91f49); }
         }
 
+
+        /* Native portrait phone layout: dock and tab bar stay pinned to the physical viewport. */
+        @media (max-width:760px) {
+            html, body { height:100%; height:100dvh; min-height:0; overflow:hidden; }
+            .main-window-container { min-height:0; height:100%; }
+            .content-scroll-pane { min-height:0; overscroll-behavior:contain; padding-bottom:calc(190px + env(safe-area-inset-bottom,0px)); }
+            .top-system-header, .sidebar-zone-open .top-system-header,
+            body.is-playing-song .top-system-header,
+            .sidebar-zone-open.is-playing-song .top-system-header {
+                position:fixed; left:10px; right:10px; bottom:calc(68px + env(safe-area-inset-bottom,0px));
+                width:auto; max-width:none; transform:none; z-index:220;
+                margin:0; border-radius:18px; padding:10px 12px; gap:7px;
+            }
+            .mobile-tab-bar { z-index:230; bottom:0; position:fixed; }
+            .right-sidebar, body.is-playing-song .right-sidebar, body.lyrics-open .right-sidebar {
+                position:fixed; left:10px; right:10px; top:calc(64px + env(safe-area-inset-top,0px));
+                bottom:calc(142px + env(safe-area-inset-bottom,0px)); width:auto; max-width:none;
+                height:auto; padding:16px 12px; border-radius:20px; z-index:210;
+                transform:translateY(110%); opacity:0; visibility:hidden; pointer-events:none;
+            }
+            body.lyrics-open .right-sidebar { transform:translateY(0); opacity:1; visibility:visible; pointer-events:auto; }
+            .lyrics-fullscreen-view { z-index:260; padding-top:calc(8px + env(safe-area-inset-top,0px)); padding-bottom:calc(8px + env(safe-area-inset-bottom,0px)); }
+            .lyrics-fullscreen-heading { margin:8px 0 6px; }
+            .lyrics-download-btn {
+                display:inline-flex; align-items:center; justify-content:center; margin:12px auto 0;
+                min-height:40px; padding:0 18px; border:1px solid rgba(255,255,255,.16);
+                border-radius:22px; background:rgba(255,255,255,.1); color:#fff; font-weight:700;
+            }
+            .lyrics-fullscreen-line { font-size:clamp(1.2rem,5.2vw,1.65rem); line-height:1.42; }
+        }
+        @media (max-width:380px) {
+            .top-system-header, .sidebar-zone-open .top-system-header,
+            body.is-playing-song .top-system-header,
+            .sidebar-zone-open.is-playing-song .top-system-header { left:7px; right:7px; padding:8px 9px; }
+            .hud-track-centerpiece { margin:0 8px; gap:8px; }
+            .hud-cover-art { width:36px; height:36px; }
+            .hud-media-controls { gap:2px; }
+        }
     </style>
 </head>
 <body>
@@ -951,6 +989,7 @@
         <div class="lyrics-fullscreen-heading">
             <strong id="lyrics-fullscreen-title">No song playing</strong>
             <span id="lyrics-fullscreen-artist">Choose a song from your library</span>
+            <button type="button" id="lyrics-download-btn" class="lyrics-download-btn">↓ Download lyrics</button>
         </div>
         <div class="lyrics-fullscreen-scroll" id="lyrics-fullscreen-lines">
             <div class="lyrics-fullscreen-empty">Lyrics saved inside an MP3 or M4A file will appear here automatically.</div>
@@ -1068,13 +1107,31 @@
         });
 
         // PLAYLIST LOGIC
-        let userPlaylists = {};
+        const PLAYLISTS_STORAGE_KEY = 'musicPlayerPlaylistsV1';
+        function readSavedPlaylists() {
+            try { return JSON.parse(localStorage.getItem(PLAYLISTS_STORAGE_KEY) || '{}') || {}; }
+            catch (error) { return {}; }
+        }
+        function persistPlaylists() {
+            try {
+                const saved = {};
+                Object.entries(userPlaylists).forEach(([name, tracks]) => {
+                    saved[name] = (tracks || []).map(track => ({
+                        originalName: track.originalName || track.name || '',
+                        title: track.title || '', artist: track.artist || '', album: track.album || ''
+                    }));
+                });
+                localStorage.setItem(PLAYLISTS_STORAGE_KEY, JSON.stringify(saved));
+            } catch (error) { console.warn('Could not save playlists:', error); }
+        }
+        let userPlaylists = readSavedPlaylists();
         let activePlaylist = null;
 
         function createPlaylist() {
             const pName = prompt("Enter new playlist name:");
             if (pName && !userPlaylists[pName]) {
                 userPlaylists[pName] = [];
+                persistPlaylists();
                 renderPlaylistSidebar();
             }
         }
@@ -1152,21 +1209,25 @@
         // QUEUE SYSTEM MANAGEMENT
         function addToQueue(track) {
             trackQueue.push(track);
+            persistPlayerLibraryData();
             renderQueue();
         }
 
         function playNextInQueue(track) {
             trackQueue.unshift(track);
+            persistPlayerLibraryData();
             renderQueue();
         }
 
         function removeFromQueue(index) {
             trackQueue.splice(index, 1);
+            persistPlayerLibraryData();
             renderQueue();
         }
 
         function clearQueue() {
             trackQueue = [];
+            persistPlayerLibraryData();
             renderQueue();
         }
 
@@ -1278,6 +1339,7 @@
                     item.onclick = () => {
                         if (!userPlaylists[pName].includes(track)) {
                             userPlaylists[pName].push(track);
+                            persistPlaylists();
                         }
                         hideContextMenu();
                     };
@@ -1328,6 +1390,7 @@
                     const trimmed = pName.trim();
                     if (!userPlaylists[trimmed]) userPlaylists[trimmed] = [];
                     userPlaylists[trimmed].push(ctxTargetTrack);
+                    persistPlaylists();
                     renderPlaylistSidebar();
                 }
             }
@@ -1643,7 +1706,7 @@
         }
         
         document.getElementById('clear-cache-btn').addEventListener('click', () => {
-            if(confirm("Erase all metadata cache?")) { localStorage.clear(); openIDB().then(db => { const tx = db.transaction('handles', 'readwrite'); tx.objectStore('handles').clear(); tx.oncomplete = () => window.location.reload(); }).catch(() => window.location.reload()); }
+            if(confirm("Erase saved metadata, settings, playlists, and folder access?")) { ['metaStudioTags', PREFERENCES_KEY, PLAYLISTS_STORAGE_KEY, LIBRARY_DATA_KEY].forEach(key => localStorage.removeItem(key)); openIDB().then(db => { const tx = db.transaction('handles', 'readwrite'); tx.objectStore('handles').clear(); tx.oncomplete = () => window.location.reload(); }).catch(() => window.location.reload()); }
         });
 
         function openIDB() {
@@ -1673,6 +1736,25 @@
         };
 
         const PREFERENCES_KEY = 'musicPlayerPreferencesV1';
+        const LIBRARY_DATA_KEY = 'musicPlayerLibraryDataV1';
+        function persistPlayerLibraryData() {
+            try {
+                persistPlaylists();
+                const queue = (trackQueue || []).map(track => ({
+                    originalName: track.originalName || track.name || '',
+                    title: track.title || '', artist: track.artist || '', album: track.album || ''
+                }));
+                localStorage.setItem(LIBRARY_DATA_KEY, JSON.stringify({ queue }));
+            } catch (error) { console.warn('Could not save library data:', error); }
+        }
+        function restoreSavedQueue() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(LIBRARY_DATA_KEY) || '{}');
+                const available = new Map(playlist.map(track => [track.originalName || track.name, track]));
+                trackQueue = (saved.queue || []).map(item => available.get(item.originalName)).filter(Boolean);
+                renderQueue();
+            } catch (error) { trackQueue = []; }
+        }
         function readPlayerPreferences() {
             try { return JSON.parse(localStorage.getItem(PREFERENCES_KEY) || '{}') || {}; }
             catch (error) { return {}; }
@@ -1846,6 +1928,15 @@
                 matrix.innerHTML = '<div class="drag-fallback-message friendly-empty-state"><strong>We couldn’t load those tracks</strong><span>Please check the folder permissions and try again.</span></div>';
             } else {
                 display.value = `[Connected] /${result.folderName} · ${playlist.length} tracks loaded`;
+                restoreSavedQueue();
+                Object.values(userPlaylists).forEach(savedTracks => {
+                    savedTracks.forEach((savedTrack, index) => {
+                        const match = playlist.find(track => (track.originalName || track.name) === savedTrack.originalName);
+                        if (match) savedTracks[index] = match;
+                    });
+                });
+                persistPlaylists();
+                renderPlaylistSidebar();
             }
         };
 
@@ -2121,6 +2212,23 @@
             }
         }
 
+        document.getElementById('lyrics-download-btn')?.addEventListener('click', () => {
+            const track = playlist[currentIndex];
+            if (!track) { alert('Play a song first.'); return; }
+            const lyricsText = track.syncedLyrics || track.lyrics || '';
+            if (!lyricsText.trim()) { alert('No embedded lyrics are available for this song.'); return; }
+            const safeName = (track.title || track.originalName || 'lyrics').replace(/[\\/:*?"<>|]+/g, '_');
+            const filename = safeName + '.lrc';
+            if (window.AndroidLyrics && typeof window.AndroidLyrics.saveLyrics === 'function') {
+                window.AndroidLyrics.saveLyrics(filename, lyricsText);
+                return;
+            }
+            const blob = new Blob([lyricsText], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url; link.download = filename; link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+        });
         document.getElementById('lyrics-fullscreen-close').addEventListener('click', () => {
             document.body.classList.remove('lyrics-fullscreen-open');
         });

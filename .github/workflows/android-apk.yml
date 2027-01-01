@@ -13,6 +13,7 @@ on:
       - feature/fullscreen-embedded-lyrics
       - fix/android-lyrics-screen-fit
       - feature/persist-settings-apple-lyrics
+      - feature/mobile-dock-lyrics-data-portrait
   pull_request:
     branches:
       - main
