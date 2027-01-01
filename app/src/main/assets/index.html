@@ -843,6 +843,119 @@
             .lyrics-fullscreen-line { font-size: clamp(.92rem, 4.3vw, 1.18rem) !important; }
         }
     </style>
+    <style>
+        /* Final Android lyrics layout: reserve a fixed header and let lyrics use every remaining pixel. */
+        .lyrics-fullscreen-view {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100% !important;
+            height: 100vh !important;
+            height: 100dvh !important;
+            max-height: 100dvh !important;
+            box-sizing: border-box !important;
+            display: none;
+            flex-direction: column !important;
+            gap: 0 !important;
+            overflow: hidden !important;
+            padding: max(4px, env(safe-area-inset-top, 0px)) 10px max(4px, env(safe-area-inset-bottom, 0px)) !important;
+        }
+        body.lyrics-fullscreen-open .lyrics-fullscreen-view { display: flex !important; }
+        body.lyrics-fullscreen-open { overflow: hidden !important; }
+        .lyrics-fullscreen-top {
+            flex: 0 0 36px !important;
+            min-height: 36px !important;
+            height: 36px !important;
+            margin: 0 !important;
+            align-items: center !important;
+        }
+        .lyrics-fullscreen-top button {
+            flex: 0 0 34px !important;
+            width: 34px !important;
+            min-width: 34px !important;
+            height: 34px !important;
+            min-height: 34px !important;
+        }
+        .lyrics-fullscreen-heading {
+            flex: 0 0 auto !important;
+            min-height: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+            margin: 4px 0 2px !important;
+            padding: 0 4px !important;
+            text-align: center !important;
+        }
+        .lyrics-fullscreen-heading strong {
+            display: -webkit-box !important;
+            -webkit-box-orient: vertical !important;
+            -webkit-line-clamp: 2 !important;
+            overflow: hidden !important;
+            overflow-wrap: anywhere !important;
+            font-size: clamp(.88rem, 3.8vw, 1.08rem) !important;
+            line-height: 1.16 !important;
+        }
+        .lyrics-fullscreen-heading span {
+            display: block !important;
+            overflow: hidden !important;
+            white-space: nowrap !important;
+            text-overflow: ellipsis !important;
+            margin-top: 1px !important;
+            font-size: .72rem !important;
+            line-height: 1.15 !important;
+        }
+        .lyrics-download-btn {
+            min-height: 28px !important;
+            height: 28px !important;
+            margin: 4px auto 0 !important;
+            padding: 0 12px !important;
+            font-size: .72rem !important;
+        }
+        .lyrics-fullscreen-scroll {
+            display: block !important;
+            flex: 1 1 0 !important;
+            height: 0 !important;
+            min-height: 0 !important;
+            min-width: 0 !important;
+            width: 100% !important;
+            max-height: 100% !important;
+            box-sizing: border-box !important;
+            overflow-x: hidden !important;
+            overflow-y: auto !important;
+            overscroll-behavior: contain !important;
+            -webkit-overflow-scrolling: touch !important;
+            padding: 8px 4px 14px !important;
+            scroll-padding: 8px 0 !important;
+        }
+        .lyrics-fullscreen-line {
+            max-width: 100% !important;
+            overflow-wrap: anywhere !important;
+            font-size: clamp(.9rem, 4.1vw, 1.18rem) !important;
+            line-height: 1.24 !important;
+            padding: 5px 3px !important;
+        }
+        .lyrics-fullscreen-empty {
+            padding: 10px 6px !important;
+            font-size: .84rem !important;
+            line-height: 1.4 !important;
+        }
+        @media (max-height: 680px) {
+            .lyrics-fullscreen-heading { margin-top: 2px !important; }
+            .lyrics-download-btn { height: 25px !important; min-height: 25px !important; margin-top: 2px !important; }
+            .lyrics-fullscreen-scroll { padding-top: 4px !important; padding-bottom: 8px !important; }
+            .lyrics-fullscreen-line { padding-top: 4px !important; padding-bottom: 4px !important; line-height: 1.18 !important; }
+        }
+        @media (max-height: 520px) {
+            .lyrics-fullscreen-top { flex-basis: 30px !important; min-height: 30px !important; height: 30px !important; }
+            .lyrics-fullscreen-top button { width: 28px !important; min-width: 28px !important; height: 28px !important; min-height: 28px !important; }
+            .lyrics-fullscreen-heading strong { -webkit-line-clamp: 1 !important; }
+            .lyrics-fullscreen-heading span { display: none !important; }
+            .lyrics-download-btn { display: none !important; }
+        }
+        @media (max-width: 360px) {
+            .lyrics-fullscreen-view { padding-left: 7px !important; padding-right: 7px !important; }
+            .lyrics-fullscreen-line { font-size: .92rem !important; }
+        }
+    </style>
 </head>
 <body>
     <!-- FLOATING CONTEXT MENU -->
@@ -1177,20 +1290,21 @@
                 const nativeRemove = proto.removeItem;
                 const nativeClear = proto.clear;
                 proto.getItem = function(key) {
-                    let value = nativeGet.call(this, key);
-                    if (value !== null) return value;
+                    // Android is the durable source of truth; WebView's file:// storage can be reset.
                     try {
-                        value = window.AndroidStorage.getItem(String(key));
-                        if (value !== null && value !== undefined) {
-                            nativeSet.call(this, key, value);
-                            return value;
+                        const durableValue = window.AndroidStorage.getItem(String(key));
+                        if (durableValue !== null && durableValue !== undefined) {
+                            nativeSet.call(this, key, durableValue);
+                            return durableValue;
                         }
                     } catch (error) {}
-                    return null;
+                    return nativeGet.call(this, key);
                 };
                 proto.setItem = function(key, value) {
-                    nativeSet.call(this, key, value);
-                    try { window.AndroidStorage.saveItem(String(key), String(value)); } catch (error) {}
+                    const stringKey = String(key), stringValue = String(value);
+                    // Write through to Android first (synchronous commit), then keep WebView storage in sync.
+                    try { window.AndroidStorage.saveItem(stringKey, stringValue); } catch (error) {}
+                    nativeSet.call(this, stringKey, stringValue);
                 };
                 proto.removeItem = function(key) {
                     nativeRemove.call(this, key);
@@ -1850,7 +1964,7 @@
         }
         
         document.getElementById('clear-cache-btn').addEventListener('click', () => {
-            if(confirm("Erase saved metadata, settings, playlists, and folder access?")) { ['metaStudioTags', PREFERENCES_KEY, PLAYLISTS_STORAGE_KEY, LIBRARY_DATA_KEY].forEach(key => localStorage.removeItem(key)); openIDB().then(db => { const tx = db.transaction('handles', 'readwrite'); tx.objectStore('handles').clear(); tx.oncomplete = () => window.location.reload(); }).catch(() => window.location.reload()); }
+            if(confirm("Erase saved metadata, settings, playlists, and folder access?")) { ['metaStudioTags', PREFERENCES_KEY, PLAYLISTS_STORAGE_KEY, LIBRARY_DATA_KEY, 'androidSavedFolderUri'].forEach(key => localStorage.removeItem(key)); openIDB().then(db => { const tx = db.transaction('handles', 'readwrite'); tx.objectStore('handles').clear(); tx.oncomplete = () => window.location.reload(); }).catch(() => window.location.reload()); }
         });
 
         function openIDB() {
@@ -1970,6 +2084,19 @@
                 savePlayerPreferences();
             });
             restorePlayerPreferences();
+            // Re-open the Android folder grant saved by the native document picker.
+            // This rebuilds the library from the original files instead of trying to persist temporary File objects.
+            try {
+                if (window.AndroidFolder && typeof window.AndroidFolder.getSavedFolderData === 'function') {
+                    const savedFolderJson = window.AndroidFolder.getSavedFolderData();
+                    if (savedFolderJson) {
+                        const savedFolder = JSON.parse(savedFolderJson);
+                        if (savedFolder && Array.isArray(savedFolder.files) && savedFolder.files.length) {
+                            await window.onAndroidFolderPicked(savedFolder);
+                        }
+                    }
+                }
+            } catch (error) { console.warn('Could not restore saved Android music folder:', error); }
             ['cfg-auto-advance', 'cfg-crossfade', 'volume-slider'].forEach(id => {
                 const control = document.getElementById(id);
                 if (control) control.addEventListener('change', savePlayerPreferences);
