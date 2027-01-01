@@ -2036,7 +2036,9 @@
             return parsed;
         }
 
+        let lastSideActiveIndex = -1;
         function renderSyncedLyrics(track) {
+            lastSideActiveIndex = -1;
             const sideLyricsDisplay = document.getElementById('side-lyrics-display');
             sideLyricsDisplay.innerHTML = '';
             if(!track.parsedLyrics || track.parsedLyrics.length === 0) {
@@ -2324,13 +2326,16 @@
                         }
                     }
                     lines.forEach((line, idx) => {
-                        if (idx === activeIndex) {
-                            line.classList.add('active-lyric');
-                            line.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        } else {
-                            line.classList.remove('active-lyric');
-                        }
+                        line.classList.toggle('active-lyric', idx === activeIndex);
                     });
+                    // Center the lyric only when playback enters a new line.
+                    // This avoids fighting the user's scroll gesture on mobile.
+                    if (activeIndex >= 0 && activeIndex !== lastSideActiveIndex) {
+                        const activeLine = lines[activeIndex];
+                        const targetTop = activeLine.offsetTop - (lyricsDisplay.clientHeight - activeLine.offsetHeight) / 2;
+                        lyricsDisplay.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+                        lastSideActiveIndex = activeIndex;
+                    }
                 }
             }
         });
