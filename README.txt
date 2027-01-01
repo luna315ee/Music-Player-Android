@@ -21,3 +21,8 @@ DIRECT AUDIO TAG EDITING
 - The project uses jaudiotagger 3.0.1 for MP3 and M4A metadata writing.
 - Minimum Android version is API 26 (Android 8.0) for the library's NIO-based file writer.
 - If a cloud/document provider grants read-only access, the app reports the write failure instead of claiming the tags were saved.
+
+AUTOMATED APK BUILDS
+- GitHub Actions builds a debug APK when changes are pushed to main or the CI branch, when a pull request targets main, or when the workflow is run manually.
+- Open the repository's Actions tab, select "Android APK", open a successful run, and download the "music-player-debug-apk" artifact.
+- The artifact contains app-debug.apk. It is a debug build and is not a Play Store-signed release.
