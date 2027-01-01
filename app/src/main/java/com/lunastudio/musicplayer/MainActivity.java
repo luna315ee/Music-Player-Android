@@ -10,6 +10,10 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.database.Cursor;
 import android.provider.OpenableColumns;
+import android.provider.DocumentsContract;
+import android.util.Base64;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import java.io.*;
 import java.util.*;
 import org.jaudiotagger.audio.AudioFile;
@@ -22,6 +26,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
     private static final int FILE_PICKER = 1001;
+    private static final int FOLDER_PICKER = 1002;
     private final Map<String, Uri> selectedFiles = new HashMap<>();
 
     /** JavaScript bridge used by Metadata Studio to commit tags to the real file. */
@@ -78,6 +83,83 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Native SAF folder access for Android WebView. */
+    public final class NativeFolder {
+        @JavascriptInterface
+        public void chooseFolder() {
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+                    startActivityForResult(intent, FOLDER_PICKER);
+                } catch (Exception e) {
+                    notifyFolderError("Android could not open the folder picker.");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String readFileBase64(String uriText) {
+            try (InputStream in = getContentResolver().openInputStream(Uri.parse(uriText));
+                 ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                if (in == null) return "";
+                byte[] buffer = new byte[64 * 1024];
+                int n;
+                long total = 0;
+                while ((n = in.read(buffer)) != -1) {
+                    total += n;
+                    if (total > 128L * 1024L * 1024L) return "";
+                    out.write(buffer, 0, n);
+                }
+                return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+            } catch (Exception e) {
+                return "";
+            }
+        }
+    }
+
+    private void notifyFolderError(String message) {
+        if (webView == null) return;
+        webView.post(() -> webView.evaluateJavascript(
+            "window.onAndroidFolderError && window.onAndroidFolderError(" + JSONObject.quote(message) + ")", null));
+    }
+
+    private void collectAudioFiles(Uri treeUri, String parentId, JSONArray output, int[] count) {
+        if (count[0] >= 1000) return;
+        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId);
+        String[] columns = {
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE
+        };
+        try (Cursor cursor = getContentResolver().query(childrenUri, columns, null, null, null)) {
+            if (cursor == null) return;
+            int idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID);
+            int nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+            int mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE);
+            while (cursor.moveToNext() && count[0] < 1000) {
+                String id = cursor.getString(idCol);
+                String name = cursor.getString(nameCol);
+                String mime = cursor.getString(mimeCol);
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    collectAudioFiles(treeUri, id, output, count);
+                } else if (name != null && name.toLowerCase(Locale.ROOT).matches(
+                        ".*\\.(mp3|m4a|wav|flac|aac|ogg|opus|mp4)$")) {
+                    Uri fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id);
+                    JSONObject item = new JSONObject();
+                    item.put("name", name);
+                    item.put("uri", fileUri.toString());
+                    item.put("mime", mime == null ? "application/octet-stream" : mime);
+                    output.put(item);
+                    count[0]++;
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
     private OutputStream openWriteStream(Uri uri) throws IOException {
         try {
             OutputStream stream = getContentResolver().openOutputStream(uri, "wt");
@@ -127,6 +209,7 @@ public class MainActivity extends Activity {
         settings.setAllowContentAccess(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         webView.addJavascriptInterface(new NativeTags(), "AndroidTags");
+        webView.addJavascriptInterface(new NativeFolder(), "AndroidFolder");
         settings.setSupportMultipleWindows(false);
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -149,6 +232,30 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == FOLDER_PICKER) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                Uri treeUri = data.getData();
+                try {
+                    getContentResolver().takePersistableUriPermission(treeUri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    String treeId = DocumentsContract.getTreeDocumentId(treeUri);
+                    JSONArray files = new JSONArray();
+                    int[] count = new int[]{0};
+                    collectAudioFiles(treeUri, treeId, files, count);
+                    String folderName = displayName(treeUri);
+                    if (folderName == null || folderName.trim().isEmpty()) folderName = "Selected folder";
+                    JSONObject result = new JSONObject();
+                    result.put("folderName", folderName);
+                    result.put("files", files);
+                    String payload = result.toString();
+                    webView.post(() -> webView.evaluateJavascript(
+                        "window.onAndroidFolderPicked && window.onAndroidFolderPicked(" + payload + ")", null));
+                } catch (Exception e) {
+                    notifyFolderError("Couldn't read that folder. Please choose it again.");
+                }
+            }
+            return;
+        }
         if (requestCode == FILE_PICKER && fileCallback != null) {
             Uri[] results = null;
             if (resultCode == RESULT_OK && data != null) {
