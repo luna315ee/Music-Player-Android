@@ -465,7 +465,15 @@
         /* Android phone polish: compact player, safe-area spacing and touch-sized controls */
         @media (max-width: 760px) {
             html { overscroll-behavior-y: none; }
-            .main-window-container { overflow: hidden; }
+            .main-window-container.content-scroll-pane {
+                height: 100dvh;
+                min-height: 0;
+                overflow-x: hidden;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+                overscroll-behavior-y: contain;
+                touch-action: pan-y;
+            }
             .content-scroll-pane { scrollbar-width: none; }
             .content-scroll-pane::-webkit-scrollbar { display: none; }
             .apple-hud-display {
