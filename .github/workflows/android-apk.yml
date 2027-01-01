@@ -8,6 +8,7 @@ on:
       - ui/mobile-apple-music-redesign
       - feature/android-folder-picker-friendly-ui
       - feature/apple-music-mobile-redesign
+      - fix/mobile-player-bar-play-pause
   pull_request:
     branches:
       - main
