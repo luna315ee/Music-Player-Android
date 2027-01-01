@@ -9,6 +9,7 @@ on:
       - feature/android-folder-picker-friendly-ui
       - feature/apple-music-mobile-redesign
       - fix/mobile-player-bar-play-pause
+      - feature/mobile-library-scrolling
   pull_request:
     branches:
       - main
