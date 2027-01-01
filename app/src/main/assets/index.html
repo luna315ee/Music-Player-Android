@@ -534,7 +534,28 @@
             .hud-media-controls #play-btn { width: 42px; min-width: 42px; height: 42px; }
             .hud-btn-secondary { width: 28px !important; min-width: 28px !important; }
         }
-\n    </style>
+\n    
+        /* Friendlier library onboarding and touch-first mobile controls */
+        .friendly-empty-state { min-height: 250px; padding: 28px 18px; box-sizing: border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center; border:1px dashed rgba(255,77,166,.28); border-radius:22px; background:linear-gradient(145deg,rgba(255,77,166,.09),rgba(255,255,255,.025)); }
+        .friendly-empty-state strong { font-size:1.18rem; letter-spacing:-.25px; color:#fff; }
+        .friendly-empty-state span { max-width:360px; line-height:1.5; color:var(--text-muted); }
+        .friendly-empty-state small { color:var(--text-muted); opacity:.8; font-size:.72rem; }
+        .friendly-empty-icon { width:54px; height:54px; display:grid; place-items:center; border-radius:18px; color:#fff; font-size:1.8rem; background:linear-gradient(135deg,var(--pink-gradient-start),var(--pink-gradient-end)); box-shadow:0 10px 30px var(--pink-glow); }
+        .friendly-empty-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin:5px 0; }
+        .friendly-primary-btn,.friendly-secondary-btn { min-height:44px; padding:0 18px!important; border-radius:14px!important; font-weight:700!important; }
+        .friendly-primary-btn { background:linear-gradient(135deg,var(--pink-gradient-start),var(--pink-gradient-end))!important; color:#170810!important; border:0!important; }
+        .friendly-secondary-btn { background:rgba(255,255,255,.07)!important; color:#fff!important; border:1px solid rgba(255,255,255,.1)!important; }
+        button,.sidebar-item,.editor-mini-btn { -webkit-tap-highlight-color:transparent; }
+        button:focus-visible,input:focus-visible,select:focus-visible { outline:2px solid var(--apple-pink); outline-offset:3px; }
+        @media (max-width:760px) {
+            .friendly-empty-state { min-height:230px; padding:24px 14px; border-radius:20px; }
+            .friendly-empty-actions { width:100%; flex-direction:column; max-width:300px; }
+            .friendly-empty-actions button { width:100%; min-height:48px; }
+            .section-label-row { align-items:center; gap:10px; }
+            .editor-mini-btn { min-height:40px; border-radius:12px; }
+            input,select,textarea { font-size:16px!important; }
+        }
+    </style>
 </head>
 <body>
     <!-- FLOATING CONTEXT MENU -->
@@ -628,9 +649,15 @@
             </div>
             
             <div class="apple-songs-list-grid" id="playlist-matrix">
-                <div class="drag-fallback-message">
-                    <span>No audio structures mapped.</span>
-                    <span style="font-size:0.8rem; opacity:0.6;">Select 'Choose Files' or mount a library folder.</span>
+                <div class="drag-fallback-message friendly-empty-state">
+                    <div class="friendly-empty-icon">♫</div>
+                    <strong>Your music starts here</strong>
+                    <span>Bring in your favorite songs to build your library.</span>
+                    <div class="friendly-empty-actions">
+                        <button type="button" class="editor-mini-btn friendly-primary-btn" id="empty-choose-folder">Choose music folder</button>
+                        <button type="button" class="editor-mini-btn friendly-secondary-btn" id="empty-choose-files">Add music files</button>
+                    </div>
+                    <small>MP3, M4A, WAV, FLAC, AAC, OGG and more</small>
                 </div>
             </div>
         </div>
@@ -1524,8 +1551,10 @@
         });
 
         document.getElementById('select-folder-btn').addEventListener('click', async () => {
-            // Android WebView does not expose the Chromium Directory Picker API.
-            // Fall back to Android's native document picker, which supports multi-select.
+            if (window.AndroidFolder && typeof window.AndroidFolder.chooseFolder === 'function') {
+                window.AndroidFolder.chooseFolder();
+                return;
+            }
             if (!window.showDirectoryPicker) {
                 const picker = document.getElementById('file-loader');
                 picker.value = '';
@@ -1539,6 +1568,55 @@
                 document.getElementById('reconnect-folder-btn').style.display = 'none'; scanDirectory(dirHandle);
             } catch (e) {}
         });
+
+        document.getElementById('empty-choose-folder')?.addEventListener('click', () => {
+            document.getElementById('select-folder-btn').click();
+        });
+        document.getElementById('empty-choose-files')?.addEventListener('click', () => {
+            const picker = document.getElementById('file-loader');
+            picker.value = '';
+            picker.click();
+        });
+
+        window.onAndroidFolderPicked = async (result) => {
+            const files = result && Array.isArray(result.files) ? result.files : [];
+            const display = document.getElementById('watch-folder-display');
+            const matrix = document.getElementById('playlist-matrix');
+            display.value = `[Connected] /${result.folderName} · ${files.length} tracks`;
+            document.getElementById('reconnect-folder-btn').style.display = 'none';
+            if (!files.length) {
+                matrix.innerHTML = '<div class="drag-fallback-message friendly-empty-state"><strong>No music files found</strong><span>Try a folder that contains MP3, M4A, WAV or another supported audio file.</span></div>';
+                return;
+            }
+            matrix.innerHTML = `<div class="drag-fallback-message">Adding ${files.length} songs from ${result.folderName}…</div>`;
+            playlist = [];
+            for (let i = 0; i < files.length; i++) {
+                try {
+                    const item = files[i];
+                    const encoded = window.AndroidFolder.readFileBase64(item.uri);
+                    if (!encoded) continue;
+                    const raw = atob(encoded);
+                    const bytes = new Uint8Array(raw.length);
+                    for (let j = 0; j < raw.length; j++) bytes[j] = raw.charCodeAt(j);
+                    const file = new File([bytes], item.name, { type: item.mime || 'application/octet-stream' });
+                    await processFile(file, null);
+                    matrix.dataset.folderProgress = String(i + 1);
+                } catch (error) {
+                    console.warn('Skipped a file that could not be read:', files[i]?.name, error);
+                }
+            }
+            if (!playlist.length) {
+                matrix.innerHTML = '<div class="drag-fallback-message friendly-empty-state"><strong>We couldn’t load those tracks</strong><span>Please check the folder permissions and try again.</span></div>';
+            } else {
+                display.value = `[Connected] /${result.folderName} · ${playlist.length} tracks loaded`;
+            }
+        };
+
+        window.onAndroidFolderError = (message) => {
+            const display = document.getElementById('watch-folder-display');
+            if (display) display.value = message || 'Folder access unavailable';
+            alert(message || 'Could not open that folder. Please try again.');
+        };
 
         async function scanDirectory(dirHandle) {
             const playlistMatrix = document.getElementById('playlist-matrix');
