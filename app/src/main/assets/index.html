@@ -338,6 +338,129 @@
             .sidebar { transform: translateX(calc(-1 * var(--sidebar-width) - 60px)); }
             .sidebar-trigger-zone { width: 40px; }
         }
+    
+        
+        /* MOBILE-FIRST LAYOUT: preserve the Apple Music dark/pink visual language */
+        .mobile-toolbar { display: none; }
+        @media (max-width: 760px) {
+            :root { --glass-blur: 22px; --card-radius: 14px; }
+            html, body { width: 100%; min-width: 0; min-height: 100%; }
+            body {
+                height: 100dvh; min-height: 100dvh; overflow: hidden;
+                display: block; padding: 0;
+                background-image:
+                    radial-gradient(circle at 50% 0%, rgba(255,77,166,.13), transparent 48%),
+                    linear-gradient(180deg, #10080d 0%, #070405 52%, #050304 100%);
+                -webkit-tap-highlight-color: transparent;
+            }
+            button, input, select, textarea { font: inherit; }
+            button, .sidebar-item, .music-row-strip, .queue-item-remove { touch-action: manipulation; }
+            .sidebar-trigger-zone { display: none; }
+            .mobile-toolbar {
+                display: flex; position: fixed; z-index: 120; top: env(safe-area-inset-top, 0px);
+                left: 0; right: 0; height: 54px; padding: 0 14px;
+                align-items: center; justify-content: space-between;
+                background: rgba(12,7,10,.88); backdrop-filter: blur(22px);
+                -webkit-backdrop-filter: blur(22px); border-bottom: 1px solid rgba(255,77,166,.12);
+            }
+            .mobile-toolbar button {
+                min-width: 42px; min-height: 42px; border: 1px solid rgba(255,255,255,.08);
+                border-radius: 13px; color: #fff; background: rgba(255,255,255,.06);
+                font-size: 1.15rem; display: inline-flex; align-items: center; justify-content: center;
+            }
+            .mobile-toolbar .mobile-brand { color: #fff; font-size: 1rem; font-weight: 750; letter-spacing: -.3px; }
+            .mobile-toolbar .mobile-brand span { color: var(--apple-pink); }
+            .main-window-container, .sidebar-zone-open .main-window-container,
+            body.is-playing-song .main-window-container {
+                width: 100%; min-width: 0; height: 100dvh; padding: 64px 14px 0;
+                box-sizing: border-box; transition: none;
+            }
+            .content-scroll-pane {
+                width: 100%; min-width: 0; padding: 18px 0 calc(190px + env(safe-area-inset-bottom, 0px));
+                overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+            }
+            .view-section { min-height: 0; height: auto; }
+            .view-section h1 { font-size: clamp(1.65rem, 7vw, 2.1rem); margin-bottom: 18px; }
+            .editorial-hero-grid { grid-template-columns: minmax(0,1fr); gap: 12px; margin-bottom: 26px; }
+            .editorial-banner-card { min-height: 118px; height: auto; padding: 18px; }
+            .banner-headline { font-size: 1.15rem; }
+            .apple-songs-list-grid { grid-template-columns: minmax(0,1fr); gap: 8px; }
+            .music-row-strip { min-width: 0; padding: 12px 10px; gap: 10px; border-radius: 13px; }
+            .music-row-strip > * { min-width: 0; }
+            .section-label-row { font-size: 1.02rem; margin-bottom: 12px; }
+            .top-system-header, .sidebar-zone-open .top-system-header,
+            body.is-playing-song .top-system-header,
+            .sidebar-zone-open.is-playing-song .top-system-header {
+                left: 10px; right: 10px; bottom: calc(9px + env(safe-area-inset-bottom, 0px));
+                transform: none; width: auto; max-width: none; padding: 11px 12px;
+                gap: 8px; border-radius: 20px; z-index: 110;
+                background: rgba(18,10,15,.94); backdrop-filter: blur(26px);
+                -webkit-backdrop-filter: blur(26px);
+            }
+            .apple-hud-display { gap: 8px; }
+            .hud-track-centerpiece { margin: 0; gap: 9px; flex: 1; min-width: 0; }
+            .hud-cover-art { width: 42px; height: 42px; flex: 0 0 42px; }
+            .hud-title-line { font-size: .82rem; }
+            .hud-sub-line { font-size: .72rem; }
+            .hud-media-controls { gap: 5px; flex: 0 0 auto; }
+            .hud-media-controls button { width: 38px; height: 38px; border-radius: 12px; }
+            .hud-media-controls #play-btn { width: 44px; height: 44px; }
+            .hud-progress-wrapper { gap: 8px; font-size: .68rem; }
+            .hud-progress-timeline { height: 5px; }
+            .hud-btn-secondary { width: 32px !important; height: 32px !important; }
+            .right-sidebar {
+                display: flex; position: fixed; left: 10px; right: 10px; top: auto; bottom: 112px;
+                width: auto; height: min(48dvh, 390px); padding: 18px 14px;
+                border-radius: 20px; z-index: 108; transform: translateY(14px);
+                opacity: 0; visibility: hidden; pointer-events: none;
+                transition: opacity .2s ease, transform .2s ease, visibility .2s ease;
+                background: rgba(15,8,12,.97);
+            }
+            body.lyrics-open .right-sidebar {
+                opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0);
+            }
+            body.is-playing-song .main-window-container { padding-right: 14px; }
+            .sidebar {
+                left: 10px; top: calc(62px + env(safe-area-inset-top, 0px));
+                bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+                width: min(320px, calc(100vw - 20px)); max-width: calc(100vw - 20px);
+                padding: 20px 14px; border-radius: 20px; z-index: 130;
+                transform: translateX(calc(-100% - 24px)); transition: transform .24s ease;
+                background: rgba(13,7,11,.98); visibility: hidden; pointer-events: none;
+            }
+            body.mobile-menu-open .sidebar {
+                transform: translateX(0); visibility: visible; pointer-events: auto;
+            }
+            body.mobile-menu-open::after {
+                content: ""; position: fixed; inset: 0; z-index: 125;
+                background: rgba(0,0,0,.58); backdrop-filter: blur(3px);
+            }
+            .sidebar-scroll-wrapper { gap: 16px; }
+            .sidebar-item { min-height: 44px; padding: 11px 12px; }
+            .sidebar-action-btn { min-height: 44px; }
+            .sidebar-search-box input { min-height: 44px; font-size: 16px; }
+            .right-sidebar input, .right-sidebar button, .content-scroll-pane input,
+            .content-scroll-pane select, .content-scroll-pane textarea { max-width: 100%; }
+            input, select, textarea { font-size: 16px; }
+            .custom-context-menu { max-width: calc(100vw - 24px); }
+            .lyrics-side-scroll { padding: 35% 10px; }
+            .side-lyric-line { font-size: .98rem; }
+        }
+        @media (max-width: 380px) {
+            .mobile-toolbar { padding: 0 10px; }
+            .main-window-container { padding-left: 10px; padding-right: 10px; }
+            .top-system-header { left: 7px; right: 7px; padding: 9px; }
+            .hud-media-controls { gap: 2px; }
+            .hud-media-controls button { width: 34px; height: 34px; }
+            .hud-media-controls #play-btn { width: 40px; height: 40px; }
+            .hud-btn-secondary { width: 28px !important; }
+        }
+        @media (max-height: 560px) and (max-width: 760px) {
+            .mobile-toolbar { height: 46px; }
+            .main-window-container { padding-top: 54px; }
+            .right-sidebar { height: 38dvh; bottom: 104px; }
+        }
+
     </style>
 </head>
 <body>
@@ -364,6 +487,7 @@
         </div>
     </div>
 
+    <div class="mobile-toolbar"><button type="button" id="mobile-menu-toggle" aria-label="Open navigation">☰</button><div class="mobile-brand"> <span>Music</span></div><button type="button" id="mobile-lyrics-toggle" aria-label="Show lyrics and queue">♫</button></div>
     <div class="sidebar-trigger-zone"></div>
     <div class="sidebar">
         <div class="apple-logo-area"><span>Music Studio</span></div>
@@ -2866,6 +2990,31 @@
             }
             return new Blob([wav], { type: 'audio/wav' });
         }
+    </script>
+<script>
+        (function () {
+            const menuButton = document.getElementById('mobile-menu-toggle');
+            const lyricsButton = document.getElementById('mobile-lyrics-toggle');
+            if (menuButton) menuButton.addEventListener('click', function () {
+                document.body.classList.toggle('mobile-menu-open');
+                document.body.classList.remove('lyrics-open');
+            });
+            if (lyricsButton) lyricsButton.addEventListener('click', function () {
+                document.body.classList.toggle('lyrics-open');
+                document.body.classList.remove('mobile-menu-open');
+            });
+            document.addEventListener('click', function (event) {
+                if (document.body.classList.contains('mobile-menu-open') &&
+                    !event.target.closest('.sidebar') && !event.target.closest('#mobile-menu-toggle')) {
+                    document.body.classList.remove('mobile-menu-open');
+                }
+            });
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') {
+                    document.body.classList.remove('mobile-menu-open', 'lyrics-open');
+                }
+            });
+        })();
     </script>
 </body>
 </html>
